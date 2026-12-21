@@ -68,9 +68,9 @@ suspend fun baixarPlano(db: FirebaseFirestore, planoId: String): Plano {
     )
 }
 
-fun Cardio.paraMapa(): Map<String, Any?> = mapOf("id" to id, "quando" to quando, "minutos" to minutos.toLong(), "sessaoId" to sessaoId)
+fun Cardio.paraMapa(): Map<String, Any?> = mapOf("id" to id, "quando" to quando, "minutos" to minutos.toLong(), "sessaoId" to sessaoId, "tipo" to tipo)
 
 fun mapaParaCardio(m: Map<*, *>?): Cardio? {
     val id = (m?.get("id") as? Number)?.toLong() ?: return null
-    return Cardio(id, (m["quando"] as? Number)?.toLong() ?: return null, (m["minutos"] as? Number)?.toInt() ?: return null, (m["sessaoId"] as? Number)?.toLong())
+    return Cardio(id, (m["quando"] as? Number)?.toLong() ?: return null, (m["minutos"] as? Number)?.toInt() ?: return null, (m["sessaoId"] as? Number)?.toLong(), m["tipo"] as? String ?: "")
 }

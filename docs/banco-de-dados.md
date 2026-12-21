@@ -29,7 +29,7 @@ O papel fica em `usuarios/{uid}.papel`. Hoje só a conta `tiagobrasilll@gmail.co
 ```
 treinadores/{id}                  nome, cref, uid (login, quando houver), criadoEm
 usuarios/{uid}                    nome, email, papel, treinadorId, sequencia[], proximo, microciclo, criadoEm,
-                                  cardios[] {id, quando, minutos, sessaoId?}, cardiosApagados[]
+                                  cardios[] {id, quando, minutos, sessaoId?, tipo?}, cardiosApagados[], motivos{dia: texto}
 usuarios/{uid}/sessoes/{id}       letra, inicio, fim, microciclo, planoId, cargas{}, feitos[], maquinas{}, relato
 
 tiposTreino/{id}                  nome (Push, Pull, Legs…), descricao            [global]

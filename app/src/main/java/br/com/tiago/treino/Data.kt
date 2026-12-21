@@ -94,7 +94,9 @@ data class Sessao(
 
 /** Cardio em minutos: avulso num dia ou ligado a um treino (`sessaoId`). Não conta série nem mexe na sequência. */
 @Serializable
-data class Cardio(val id: Long, val quando: Long, val minutos: Int, val sessaoId: Long? = null)
+data class Cardio(val id: Long, val quando: Long, val minutos: Int, val sessaoId: Long? = null, val tipo: String = "")
+
+val TIPOS_CARDIO = listOf("Esteira", "Bicicleta indoor", "Pular corda", "Elíptico", "Escada", "Remo", "Caminhada", "Corrida", "Natação", "Outro")
 
 @Serializable
 data class Estado(
@@ -110,7 +112,15 @@ data class Estado(
     val cardios: List<Cardio> = emptyList(),
     /** Ids de cardios excluídos, para não voltarem na sincronização. */
     val cardiosApagados: List<Long> = emptyList(),
+    /** Motivo de um dia sem treino (chave yyyy-MM-dd; "" = removido). */
+    val motivos: Map<String, String> = emptyMap(),
 )
+
+/** Meta de cardio do plano do Gabriel: minutos por semana. */
+const val META_CARDIO_SEMANA = 180
+val MOTIVOS = listOf("Descanso", "Dor", "Doença", "Viagem")
+
+fun diaIso(ms: Long): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ms))
 
 fun norm(s: String): String =
     Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
@@ -235,7 +245,10 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val cardiosFora = (estado.cardiosApagados + ((doc.get("cardiosApagados") as? List<*>)?.mapNotNull { (it as? Number)?.toLong() } ?: emptyList())).toSet()
         val remotos = (doc.get("cardios") as? List<*>)?.mapNotNull { mapaParaCardio(it as? Map<*, *>) } ?: emptyList()
         val cardios = (estado.cardios + remotos.filter { r -> estado.cardios.none { it.id == r.id } }).filter { it.id !in cardiosFora }.sortedBy { it.quando }
-        var novo = estado.copy(sessoes = uniao, cardios = cardios, cardiosApagados = cardiosFora.toList())
+        // Motivos: união por dia; no conflito vence o lado mais recente.
+        val motivosRem = (doc.get("motivos") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }.orEmpty()
+        val motivos = if ((doc.getLong("atualizadoEm") ?: 0) > estado.atualizadoEm) estado.motivos + motivosRem else motivosRem + estado.motivos
+        var novo = estado.copy(sessoes = uniao, cardios = cardios, cardiosApagados = cardiosFora.toList(), motivos = motivos)
         if (doc.exists()) {
             doc.getString("planoId")?.let { planoIdAtual = it }
             val remAt = doc.getLong("atualizadoEm") ?: 0
@@ -265,7 +278,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val campos = mapOf(
             "nome" to Perfil.nome(getApplication(), user.displayName), "email" to user.email, "sequencia" to e.sequencia,
             "proximo" to e.proximo.toLong(), "microciclo" to e.microciclo.toLong(), "atualizadoEm" to e.atualizadoEm, "atual" to e.atual?.paraMapa(),
-            "cardios" to e.cardios.map { it.paraMapa() }, "cardiosApagados" to e.cardiosApagados,
+            "cardios" to e.cardios.map { it.paraMapa() }, "cardiosApagados" to e.cardiosApagados, "motivos" to e.motivos,
         )
         val h = campos.toString().hashCode()
         if (h != hashUsuario) {
@@ -328,17 +341,17 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     private fun soltarCardios(sessao: Long?) = estado.cardios.map { if (sessao != null && it.sessaoId == sessao) it.copy(sessaoId = null) else it }
 
     /** `minutos` 0 = o aluno informou que não fez cardio no dia; um lançamento novo no mesmo dia substitui esse aviso. */
-    fun novoCardio(quando: Long, minutos: Int, sessaoId: Long? = null) {
+    fun novoCardio(quando: Long, minutos: Int, sessaoId: Long? = null, tipo: String = "") {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val dia = fmt.format(Date(quando))
         val naoFiz = estado.cardios.filter { it.minutos == 0 && fmt.format(Date(it.quando)) == dia }.map { it.id }
         salvar(estado.copy(
-            cardios = estado.cardios.filterNot { it.id in naoFiz } + Cardio(System.currentTimeMillis(), quando, minutos, sessaoId),
+            cardios = estado.cardios.filterNot { it.id in naoFiz } + Cardio(System.currentTimeMillis(), quando, minutos, sessaoId, tipo),
             cardiosApagados = estado.cardiosApagados + naoFiz,
         ))
     }
 
-    fun mudarCardio(id: Long, minutos: Int) = salvar(estado.copy(cardios = estado.cardios.map { if (it.id == id) it.copy(minutos = minutos) else it }))
+    fun mudarCardio(id: Long, minutos: Int, tipo: String = "") = salvar(estado.copy(cardios = estado.cardios.map { if (it.id == id) it.copy(minutos = minutos, tipo = tipo) else it }))
 
     fun apagarCardio(id: Long) = salvar(estado.copy(cardios = estado.cardios.filterNot { it.id == id }, cardiosApagados = estado.cardiosApagados + id))
 
@@ -400,7 +413,9 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val padrao = usados.filter { it !in a0.maquinas }.mapNotNull { n -> ultimaMaquina(n)?.let { n to it } }.toMap()
         val a = a0.copy(maquinas = a0.maquinas + padrao)
         // A duração é o tempo real aberto, contado a partir do dia escolhido.
-        val fim = a.copy(fim = a.inicio + (System.currentTimeMillis() - a.id), relato = relato.trim())
+        // Treino registrado depois (outro dia): não há duração real para guardar.
+        val duracao = if (diaIso(a.inicio) == diaIso(a.id)) a.inicio + (System.currentTimeMillis() - a.id) else null
+        val fim = a.copy(fim = duracao, relato = relato.trim())
         // O aluno escolhe o treino que quiser: o microciclo só fecha quando todos da sequência foram feitos,
         // e um treino pulado continua sendo o sugerido.
         val seq = estado.sequencia
@@ -409,6 +424,70 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val atualIdx = estado.proximo.coerceIn(0, (seq.size - 1).coerceAtLeast(0))
         val prox = if (fechou) 0 else seq.indices.map { (atualIdx + it) % seq.size }.first { seq[it] !in feitas }
         salvar(estado.copy(sessoes = (estado.sessoes + fim).sortedBy { it.inicio }, atual = null, proximo = prox, microciclo = estado.microciclo + if (fechou) 1 else 0))
+    }
+
+    fun setMotivo(dia: String, motivo: String) = salvar(estado.copy(motivos = estado.motivos + (dia to motivo)))
+
+    /** Data prevista para fechar o microciclo `n`, no ritmo de todos os treinos da sequência por semana. */
+    fun previsaoMicro(n: Int = estado.microciclo): Long {
+        val total = estado.sequencia.size.coerceAtLeast(1)
+        val faltam = estado.sequencia.count { feitoNoMicro(it) == null }
+        return java.util.Calendar.getInstance().apply {
+            val hoje = diaIso(timeInMillis)
+            if (estado.sessoes.none { diaIso(it.inicio) == hoje }) add(java.util.Calendar.DAY_OF_MONTH, -1)
+            add(java.util.Calendar.DAY_OF_MONTH, (faltam * 7 + total - 1) / total + (n - estado.microciclo) * 7)
+        }.timeInMillis
+    }
+
+    /** Texto para enviar ao treinador: semana do dia `ref` ou o microciclo (o último com treinos). */
+    fun resumo(porMicrociclo: Boolean, ref: Long, aluno: String): String {
+        val br = SimpleDateFormat("dd/MM", Locale("pt", "BR"))
+        val micro = if (estado.sessoes.any { it.microciclo == estado.microciclo }) estado.microciclo else (estado.microciclo - 1).coerceAtLeast(1)
+        val segunda = java.util.Calendar.getInstance().apply { timeInMillis = ref; add(java.util.Calendar.DAY_OF_MONTH, -((get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7)) }
+        val semana = (0..6).map { i -> diaIso((segunda.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_MONTH, i) }.timeInMillis) }
+        val treinos = estado.sessoes.filter { if (porMicrociclo) it.microciclo == micro else diaIso(it.inicio) in semana }
+        val de = if (porMicrociclo) treinos.firstOrNull()?.let { diaIso(it.inicio) } ?: semana.first() else semana.first()
+        val ate = if (porMicrociclo) treinos.lastOrNull()?.let { diaIso(it.inicio) } ?: semana.last() else semana.last()
+        fun br(iso: String) = iso.substring(8, 10) + "/" + iso.substring(5, 7)
+        val t = StringBuilder("*Resumo de treino · $aluno*\n")
+        t.append(if (porMicrociclo) "Microciclo $micro de $totalMicrociclos (${br(de)} a ${br(ate)})" else "Semana de ${br(de)} a ${br(ate)}")
+        t.append("\nTreinos: ${treinos.size}\n")
+        treinos.forEach { s ->
+            val min = s.fim?.let { ((it - s.inicio) / 60000).toInt() }
+            t.append("\n*${br.format(Date(s.inicio))} · Treino ${s.letra}* (${treino(s.letra)?.nome.orEmpty()}): ${s.feitos.size} séries")
+            if (min != null) t.append(", $min min")
+            t.append("\n")
+            treino(s.letra)?.exercicios?.forEach { ex ->
+                val cargas = ex.series.indices.mapNotNull { i -> s.cargas[chave(ex, i)]?.takeIf { it.isNotBlank() }?.replace('.', ',') }
+                if (cargas.isNotEmpty()) t.append("• ${ex.nome}: ${cargas.joinToString(" / ")} kg\n")
+            }
+            if (s.relato.isNotBlank()) t.append("Relato: ${s.relato}\n")
+        }
+        val feitos = estado.cardios.filter { diaIso(it.quando) in de..ate && it.minutos > 0 }
+        t.append("\nCardio no período: ${feitos.sumOf { it.minutos }} min")
+        if (!porMicrociclo) t.append(" (meta: $META_CARDIO_SEMANA min por semana)")
+        if (feitos.isNotEmpty()) t.append(" · " + feitos.groupBy { it.tipo.ifEmpty { "Sem tipo" } }.entries.joinToString(", ") { (tipo, l) -> "${tipo.lowercase()} ${l.sumOf { it.minutos }}" })
+        val motivos = estado.motivos.filter { (d, m) -> m.isNotEmpty() && d in de..ate && estado.sessoes.none { diaIso(it.inicio) == d } }
+        if (motivos.isNotEmpty()) t.append("\nDias sem treino: " + motivos.toSortedMap().entries.joinToString(", ") { "${br(it.key)} (${it.value.lowercase()})" })
+        return t.toString()
+    }
+
+    /** Exercícios cuja carga subiu no mês (mês de 0 a 11), comparando sempre na mesma máquina: nome, antes, depois. */
+    fun subiramNoMes(ano: Int, mes: Int): List<Triple<String, Double, Double>> {
+        val prefixo = "%04d-%02d".format(ano, mes + 1)
+        data class Marca(val dia: String, val nome: String, val maquina: String, val carga: Double)
+        val marcas = estado.sessoes.sortedBy { it.inicio }.flatMap { s ->
+            s.cargas.entries.mapNotNull { (k, v) -> v.toDoubleOrNull()?.let { k.substringBefore("#") to it } }
+                .groupBy({ it.first }, { it.second })
+                .map { (nome, c) -> Marca(diaIso(s.inicio), nome, norm(s.maquinas[nome].orEmpty()), c.max()) }
+        }
+        return marcas.groupBy { it.nome to it.maquina }.mapNotNull { (chaveEx, lista) ->
+            val noMes = lista.filter { it.dia.startsWith(prefixo) }
+            if (noMes.isEmpty()) return@mapNotNull null
+            val antes = (lista.lastOrNull { it.dia < prefixo } ?: noMes.first()).carga
+            val depois = noMes.maxOf { it.carga }
+            if (depois > antes) Triple(chaveEx.first, antes, depois) else null
+        }.sortedByDescending { it.third - it.second }
     }
 
     val totalMicrociclos: Int get() = plano.microciclos.size.coerceAtLeast(1)
