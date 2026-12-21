@@ -372,9 +372,11 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val fim = a.copy(fim = a.inicio + (System.currentTimeMillis() - a.id), relato = relato.trim())
         val seq = estado.sequencia
         val pos = seq.indexOf(a.letra)
-        val prox = if (pos >= 0) (pos + 1) % seq.size else estado.proximo
+        // Refazer um treino já feito no microciclo (fora da vez) não mexe na sequência.
+        val repetido = a.letra != sugerido && feitoNoMicro(a.letra) != null
+        val prox = if (pos >= 0 && !repetido) (pos + 1) % seq.size else estado.proximo
         // Uma volta completa pela sequência fecha o microciclo.
-        val fechou = pos >= 0 && pos + 1 >= seq.size
+        val fechou = !repetido && pos >= 0 && pos + 1 >= seq.size
         salvar(estado.copy(sessoes = (estado.sessoes + fim).sortedBy { it.inicio }, atual = null, proximo = prox, microciclo = estado.microciclo + if (fechou) 1 else 0))
     }
 

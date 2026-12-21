@@ -507,7 +507,7 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Feito neste microciclo", fontWeight = FontWeight.SemiBold)
-                        Text("${dia(feito.fim ?: feito.inicio)} · ${feito.feitos.size} séries · ver registro", color = Suave, fontSize = 13.sp)
+                        Text("${dia(feito.inicio)} · ${feito.feitos.size} séries · ver registro", color = Suave, fontSize = 13.sp)
                     }
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Suave)
                 }
@@ -761,7 +761,7 @@ private fun CalendarioTela(vm: TreinoViewModel, abrir: (Long) -> Unit) {
     val hoje = Calendar.getInstance()
     var mesRef by remember { mutableStateOf(Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }) }
     var selecionado by remember { mutableStateOf(diaChave(System.currentTimeMillis())) }
-    val porDia = vm.estado.sessoes.groupBy { diaChave(it.fim ?: it.inicio) }
+    val porDia = vm.estado.sessoes.groupBy { diaChave(it.inicio) }
     val ano = mesRef.get(Calendar.YEAR); val mes = mesRef.get(Calendar.MONTH)
     val diasNoMes = mesRef.getActualMaximum(Calendar.DAY_OF_MONTH)
     val offset = (mesRef.get(Calendar.DAY_OF_WEEK) + 5) % 7 // segunda = 0
