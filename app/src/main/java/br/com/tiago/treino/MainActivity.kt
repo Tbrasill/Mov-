@@ -15,6 +15,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -329,14 +330,14 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
     LaunchedEffect(letra) { vm.iniciar(letra) }
     if (treino == null || sessao == null) { Box(Modifier.fillMaxSize()) {}; return }
     val cor = corTreino(letra)
-    var descanso by remember { mutableIntStateOf(0) }
-    LaunchedEffect(descanso) { if (descanso > 0) { delay(1000); descanso -= 1 } }
-    var abertoPrep by rememberSaveable { mutableStateOf(true) }
-    var abertoTreino by rememberSaveable { mutableStateOf(true) }
+    var abrirTimer by remember { mutableStateOf(false) }
+    var abertoPrep by rememberSaveable { mutableStateOf(false) }
+    var abertoTreino by rememberSaveable { mutableStateOf(false) }
     var concluir by remember { mutableStateOf(false) }
     var relato by remember { mutableStateOf("") }
     val total = treino.exercicios.sumOf { if (it.preparo() || it.series.isEmpty()) 1 else it.series.size }
     val feitos = sessao.feitos.size
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         Topo("Treino $letra", sair) {
             Box(Modifier.clip(RoundedCornerShape(50)).background(Lima).clickable { concluir = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -358,7 +359,7 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
             if (prep.isNotEmpty()) item {
                 val ok = prep.count { chave(it, 0) in sessao.feitos }
                 SecaoContainer("Alongamento, mobilidade e abdômen", "$ok de ${prep.size} feitos", abertoPrep, cor, Cartao, { abertoPrep = !abertoPrep }) {
-                    PreparoTabela(vm, prep, sessao, cor, abrirVideo) { ex -> descanso = descansoSegundos(ex.descanso).takeIf { it > 0 } ?: 0 }
+                    PreparoTabela(vm, prep, sessao, cor, abrirVideo) {}
                 }
             }
             item {
@@ -366,23 +367,20 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
                 val tot = princ.sumOf { if (it.series.isEmpty()) 1 else it.series.size }
                 SecaoContainer("Treino", "$ok de $tot séries · ${princ.size} exercícios", abertoTreino, cor, Cartao2.copy(alpha = 0.5f), { abertoTreino = !abertoTreino }) {
                     Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        princ.forEach { ex -> CartaoExercicio(vm, ex, sessao, cor, abrirVideo, evolucao) { descanso = descansoSegundos(ex.descanso).takeIf { it > 0 } ?: 0 } }
+                        princ.forEach { ex -> CartaoExercicio(vm, ex, sessao, cor, abrirVideo, evolucao) {} }
                     }
                 }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }
-        if (descanso > 0) {
-            Surface(color = Cartao2, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Timer, null, tint = Lima)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Descanso %d:%02d".format(descanso / 60, descanso % 60), fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Lima, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { descanso = 0 }) { Text("Parar") }
-                }
-            }
-        }
+        CronometroBarra()
     }
+    if (Cronometro.modo == Cronometro.Modo.Parado) FloatingActionButton(
+        onClick = { abrirTimer = true }, containerColor = Lima, contentColor = SobreAcento,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+    ) { Icon(Icons.Default.Timer, "Timer e cronômetro") }
+    }
+    if (abrirTimer) CronometroDialogo { abrirTimer = false }
     if (concluir) AlertDialog(
         onDismissRequest = { concluir = false },
         title = { Text("Finalizar treino?") },
@@ -477,8 +475,8 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
     val cor = corTreino(letra)
     val atual = vm.estado.atual
     var confirmarTroca by remember { mutableStateOf(false) }
-    var abertoPrep by rememberSaveable { mutableStateOf(true) }
-    var abertoTreino by rememberSaveable { mutableStateOf(true) }
+    var abertoPrep by rememberSaveable { mutableStateOf(false) }
+    var abertoTreino by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Topo("Treino $letra", sair) {
             Box(Modifier.clip(RoundedCornerShape(50)).background(Lima).clickable { if (atual != null && atual.letra != letra) confirmarTroca = true else comecar() }.padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -580,8 +578,13 @@ private fun CartaoExercicio(
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(ex.grupo, color = sobre(cor), fontSize = 11.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(cor).padding(horizontal = 9.dp, vertical = 3.dp))
-                    val extra = listOfNotNull(ex.tempo, ex.descanso.takeIf { it != "00:00" }?.let { "⏱ $it" }).joinToString(" · ")
-                    if (extra.isNotEmpty()) Text(extra, color = Suave, fontSize = 12.sp)
+                    ex.tempo?.let { Text(it, color = Suave, fontSize = 12.sp) }
+                    ex.descanso.takeIf { it != "00:00" }?.let { d ->
+                        Text(
+                            "⏱ $d", color = if (sessao != null) Lima else Suave, fontSize = 12.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = sessao != null) { Cronometro.regressivo(descansoSegundos(d)) }.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
             if (ex.carga) IconButton(onClick = { evolucao(ex.nome) }) { Icon(Icons.AutoMirrored.Filled.TrendingUp, "Evolução", tint = Suave) }
@@ -622,7 +625,7 @@ private fun CartaoExercicio(
                         val reps = sessao?.reps?.get(k)
                         Box(
                             Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp)).background(if (feito) cor else Cartao2)
-                                .combinedClickable(enabled = sessao != null, onLongClick = { editandoReps = i }) { vm.alternarFeito(k); if (!feito) aoFeito() },
+                                .clickable(enabled = sessao != null) { editandoReps = i },
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -661,24 +664,31 @@ private fun CartaoExercicio(
     }
     editandoReps?.let { n ->
         val k = chave(ex, n)
+        val feitoAgora = sessao?.feitos?.contains(k) == true
         var texto by remember(n) { mutableStateOf(sessao?.reps?.get(k).orEmpty()) }
+        val foco = remember { androidx.compose.ui.focus.FocusRequester() }
+        fun salvar() { vm.registrarSerie(k, texto); editandoReps = null }
+        LaunchedEffect(n) { foco.requestFocus() }
         AlertDialog(
             onDismissRequest = { editandoReps = null },
-            title = { Text("Série ${"%02d".format(n + 1)} · repetições") },
+            title = { Text("Série ${"%02d".format(n + 1)}") },
             text = {
                 Column {
                     Text("${ex.nome}${ex.series.getOrNull(n)?.let { " · faixa $it" }.orEmpty()}", color = Suave, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = texto, onValueChange = { texto = it.filter { c -> c.isDigit() }.take(3) }, singleLine = true,
-                        label = { Text("Repetições feitas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Repetições feitas (opcional)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { salvar() }),
+                        modifier = Modifier.fillMaxWidth().focusRequester(foco),
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.setReps(k, texto); editandoReps = null }) { Text("Salvar") } },
+            confirmButton = { TextButton(onClick = { salvar() }) { Text(if (feitoAgora) "Salvar" else "Concluir série") } },
             dismissButton = {
                 Row {
-                    if (sessao?.reps?.containsKey(k) == true) TextButton(onClick = { vm.setReps(k, ""); editandoReps = null }) { Text("Limpar") }
+                    if (feitoAgora) TextButton(onClick = { vm.desmarcarSerie(k); editandoReps = null }) { Text("Desmarcar") }
                     TextButton(onClick = { editandoReps = null }) { Text("Cancelar") }
                 }
             },
@@ -1006,7 +1016,8 @@ private fun InfoTela(vm: TreinoViewModel) {
                         "Quando aumento a carga?" to "Só nos microciclos de progressão (${lista(mcAumento)}): aumente de 5 a 10% e reduza 2 a 3 repetições. O app sugere o valor em cada série.",
                         "E se eu não aguentar a carga sugerida?" to "Mantenha a anterior. A sugestão é um guia: você escolhe o peso que consegue ou que a máquina permite.",
                         "E quando só mantenho?" to "Mantenha a carga e busque o limite máximo da faixa de repetições ou melhore a técnica.",
-                        "Como registro as repetições?" to "É opcional. Segure o dedo no número da série (01, 02…) e digite quantas repetições fez. Um toque rápido no número só marca a série como feita.",
+                        "Como registro as repetições?" to "Toque no número da série (01, 02…), digite quantas repetições fez e toque em Concluir série. Pode ficar em branco: a série é marcada como feita do mesmo jeito. O número pode ser maior ou menor que a faixa do plano.",
+                        "Como uso o timer?" to "Toque no botão do relógio, no canto da tela do treino: escolha um tempo pronto, digite outro ou ligue o cronômetro, que conta para cima. Também dá para tocar no tempo do exercício (⏱ 01:00) para iniciar o timer com o descanso do plano. Dá para pausar ou somar 30 segundos.",
                         "O que é falha?" to "Falha técnica: perdeu o padrão de movimento, não insista.",
                         "Quando envio fotos?" to "Ao fim dos microciclos ${lista(mcFotos)}, com o relatório para o Gabriel.",
                         "Quanto de aeróbico?" to "180 min por semana, entre 130 e 140 bpm.",

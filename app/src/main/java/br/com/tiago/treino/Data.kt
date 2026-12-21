@@ -297,11 +297,17 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         salvar(estado.copy(atual = a.copy(cargas = a.cargas + (chave to valor))))
     }
 
-    fun setReps(chave: String, valor: String) {
+    /** Marca a série como feita e guarda as repetições, se informadas (opcional). */
+    fun registrarSerie(chave: String, reps: String) {
         val a = estado.atual ?: return
-        val v = valor.filter { it.isDigit() }.take(3)
-        val feitos = if (v.isNotEmpty() && chave !in a.feitos) a.feitos + chave else a.feitos
+        val v = reps.filter { it.isDigit() }.take(3)
+        val feitos = if (chave !in a.feitos) a.feitos + chave else a.feitos
         salvar(estado.copy(atual = a.copy(reps = if (v.isEmpty()) a.reps - chave else a.reps + (chave to v), feitos = feitos)))
+    }
+
+    fun desmarcarSerie(chave: String) {
+        val a = estado.atual ?: return
+        salvar(estado.copy(atual = a.copy(reps = a.reps - chave, feitos = a.feitos - chave)))
     }
 
     fun alternarFeito(chave: String) {
