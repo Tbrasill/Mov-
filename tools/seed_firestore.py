@@ -63,12 +63,12 @@ def montar():
                     if v not in x2["videos"]: x2["videos"].append(v)
     for eid, x in exercicios.items():
         tipo = "preparo" if x["grupo"] in ("Alongamento", "Mobilidade", "Abdome") else ("carga" if x["carga"] else "tempo")
-        docs.append(doc(f"exercicios/{eid}", {"nome": x["nome"], "grupo": x["grupo"], "tipo": tipo, "aliases": [], "ativo": True, "treinadorId": TREINADOR}))
+        docs.append(doc(f"exercicios/{eid}", {"nome": x["nome"], "grupo": x["grupo"], "tipo": tipo, "aliases": [], "ativo": True, "treinadorId": TREINADOR, "videos": x["videos"]}))
         for i, v in enumerate(x["videos"]):
             docs.append(doc(f"exercicios/{eid}/videos/{v}", {"youtubeId": v, "titulo": x["nome"], "origem": "oficial", "donoId": TREINADOR,
                                                               "visibilidade": "plataforma", "ordem": i}))
     for tid, x in tecnicas.items():
-        docs.append(doc(f"tecnicas/{tid}", {"nome": x["nome"], "descricao": "", "ativo": True, "treinadorId": TREINADOR}))
+        docs.append(doc(f"tecnicas/{tid}", {"nome": x["nome"], "descricao": "", "ativo": True, "treinadorId": TREINADOR, "videos": x["videos"]}))
         for i, v in enumerate(x["videos"]):
             docs.append(doc(f"tecnicas/{tid}/videos/{v}", {"youtubeId": v, "titulo": x["nome"], "origem": "oficial", "donoId": TREINADOR,
                                                             "visibilidade": "plataforma", "ordem": i}))

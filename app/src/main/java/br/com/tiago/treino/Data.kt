@@ -123,7 +123,14 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
     private val arquivo = File(app.filesDir, "estado.json")
 
-    val plano: Plano = app.assets.open("plano.json").bufferedReader().use { json.decodeFromString(it.readText()) }
+    private val arquivoPlano = File(app.filesDir, "plano_remoto.json")
+    private val planoAssets: Plano = app.assets.open("plano.json").bufferedReader().use { json.decodeFromString(it.readText()) }
+
+    /** Plano: o último baixado do Firestore (guardado no celular) ou, na primeira vez/sem conexão, o que vem no app. */
+    var plano by mutableStateOf(
+        try { if (arquivoPlano.exists()) json.decodeFromString<Plano>(arquivoPlano.readText()) else planoAssets } catch (_: Exception) { planoAssets }
+    )
+        private set
     private val historico: Map<String, List<HistItem>> =
         app.assets.open("historico.json").bufferedReader().use { json.decodeFromString(it.readText()) }
 
@@ -156,6 +163,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     private var aviso: Job? = null
     private val enviados = mutableMapOf<Long, Int>()
     private var hashUsuario = 0
+    private var planoIdAtual = "treino-12-tiago"
     private fun uid() = FirebaseAuth.getInstance().currentUser?.uid
 
     init {
@@ -174,7 +182,21 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
                     delay(30_000)
                 }
             }
-            if (reconciliado) enviar()
+            if (reconciliado) { enviar(); atualizarPlano() }
+        }
+    }
+
+    private fun atualizarPlano() {
+        viewModelScope.launch {
+            try {
+                val novo = baixarPlano(db, planoIdAtual)
+                if (novo != plano) {
+                    plano = novo
+                    try { arquivoPlano.writeText(json.encodeToString(Plano.serializer(), novo)) } catch (_: Exception) {}
+                }
+            } catch (_: Exception) {
+                // sem conexão ou sem acesso: segue com o plano que já está no celular
+            }
         }
     }
 
@@ -198,6 +220,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val uniao = (locais.values + remotas.filter { it.id !in locais && it.id !in apagadas }).sortedBy { it.inicio }
         var novo = estado.copy(sessoes = uniao)
         if (doc.exists()) {
+            doc.getString("planoId")?.let { planoIdAtual = it }
             val remAt = doc.getLong("atualizadoEm") ?: 0
             if (remAt > estado.atualizadoEm) {
                 novo = novo.copy(
