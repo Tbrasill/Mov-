@@ -118,7 +118,6 @@ sealed interface Tela {
     data object Home : Tela
     data class Sessao(val letra: String) : Tela
     data class Ver(val letra: String) : Tela
-    data object Sequencia : Tela
     data object Calendario : Tela
     data class Detalhe(val id: Long) : Tela
     data class Evolucao(val nome: String) : Tela
@@ -140,14 +139,13 @@ fun App(vm: TreinoViewModel = viewModel()) {
         if (tela == Tela.Info && o != null) { origemInfo = null; tela = o; return@BackHandler }
         tela = if (tela is Tela.Evolucao) anterior else if (tela is Tela.Detalhe) Tela.Calendario else Tela.Home
     }
-    val comBarra = tela is Tela.Home || tela == Tela.Calendario || tela == Tela.Sequencia || tela == Tela.Info
+    val comBarra = tela is Tela.Home || tela == Tela.Calendario || tela == Tela.Info
     CompositionLocalProvider(LocalAbrirOrientacoes provides { origemInfo = tela; tela = Tela.Info }) {
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         when (val t = tela) {
             Tela.Home -> Home(vm, ::ir) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
             is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }, { ir(Tela.Detalhe(it)) }) { quando -> vm.iniciar(t.letra, quando); tela = Tela.Sessao(t.letra) }
             is Tela.Sessao -> SessaoTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) })
-            Tela.Sequencia -> SequenciaTela(vm)
             Tela.Calendario -> CalendarioTela(vm) { tela = Tela.Detalhe(it) }
             is Tela.Detalhe -> DetalheTela(vm, t.id) { tela = Tela.Calendario }
             is Tela.Evolucao -> EvolucaoTela(vm, t.nome) { tela = anterior }
@@ -174,7 +172,6 @@ private fun BarraInferior(tela: Tela, modifier: Modifier, ir: (Tela) -> Unit) {
             }
             item(Tela.Home, Icons.Default.Home, "Início")
             item(Tela.Calendario, Icons.Default.CalendarMonth, "Calendário")
-            item(Tela.Sequencia, Icons.Default.SwapVert, "Sequência")
             item(Tela.Info, Icons.Default.Info, "Orientações")
         }
     }
@@ -906,28 +903,6 @@ private fun CardioDialog(vm: TreinoViewModel, c: Cardio?, quando: Long?, sessaoI
             }
         },
     )
-}
-
-@Composable
-private fun SequenciaTela(vm: TreinoViewModel) {
-    val e = vm.estado
-    Column(Modifier.fillMaxSize()) {
-        Topo("Sequência", null)
-        Text("A ordem é a do seu plano. A bandeira marca o próximo treino.", color = Suave, modifier = Modifier.padding(horizontal = 20.dp))
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(e.sequencia.indices.toList()) { i ->
-                val letra = e.sequencia[i]
-                val t = vm.treino(letra)
-                val cor = corTreino(letra)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(cor), contentAlignment = Alignment.Center) { Text(letra, color = sobre(cor), fontWeight = FontWeight.Bold) }
-                    Spacer(Modifier.width(12.dp))
-                    Text(t?.nome.orEmpty(), modifier = Modifier.weight(1f), fontWeight = if (i == e.proximo) FontWeight.Bold else FontWeight.Normal)
-                    IconButton(onClick = { vm.definirProximo(letra) }) { Icon(Icons.Default.Flag, "Próximo", tint = if (i == e.proximo) Lima else Suave) }
-                }
-            }
-        }
-    }
 }
 
 @Composable

@@ -435,11 +435,6 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         return "${r(base * (1 + m.pctMin / 100))}–${r(base * (1 + m.pctMax / 100))} kg"
     }
 
-    fun definirProximo(letra: String) {
-        val p = estado.sequencia.indexOf(letra)
-        if (p >= 0) salvar(estado.copy(proximo = p))
-    }
-
     fun apagarSessao(id: Long) = salvar(estado.copy(sessoes = estado.sessoes.filterNot { it.id == id }, apagadas = estado.apagadas + id, cardios = soltarCardios(id)))
 
     /** Carga da última vez: sessões do app primeiro; depois os treinos antigos. */
