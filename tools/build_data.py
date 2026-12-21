@@ -225,7 +225,11 @@ def corrige_tempo(t):
     t = re.sub(r"^(\d+)\s*MIN$", r"\1 min", t, flags=re.I)
     return t
 
+SERIES_ESPECIAIS = {"BACK OFF SET": "Back off", "MUSCLE ROUND": "Muscle round", "MUSCKE ROUND": "Muscle round", "8-12+DROP": "8-12 + drop",
+                    "8-12+REST PAUSE": "8-12 + rest-pause", "3/7": "Método 3/7"}
+
 def corrige_serie(x):
+    if x.strip() in SERIES_ESPECIAIS: return SERIES_ESPECIAIS[x.strip()]
     x = x.replace("(EVE)", "(LEVE)")
     return re.sub(r"\s*\(LEVE\)", " (leve)", x)
 

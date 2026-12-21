@@ -619,7 +619,7 @@ private fun CartaoExercicio(
                             else Text("%02d".format(i + 1), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Suave)
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text(faixa, color = Suave, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp)
+                        Text(faixa, color = Suave, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp, modifier = Modifier.height(28.dp))
                         if (ex.carga && sessao == null) {
                             vm.ultimaCarga(ex, i)?.let { Text("última: ${kgBr(it)} kg", color = Suave, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
                         } else if (ex.carga && sessao != null) {
