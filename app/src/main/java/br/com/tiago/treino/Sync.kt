@@ -14,7 +14,7 @@ object SyncStatus {
 
 fun Sessao.paraMapa(): Map<String, Any?> = mapOf(
     "id" to id, "letra" to letra, "inicio" to inicio, "fim" to fim, "cargas" to cargas, "feitos" to feitos,
-    "microciclo" to microciclo.toLong(), "relato" to relato, "maquinas" to maquinas,
+    "microciclo" to microciclo.toLong(), "relato" to relato, "maquinas" to maquinas, "reps" to reps,
 )
 
 fun mapaParaSessao(m: Map<String, Any?>): Sessao? = try {
@@ -23,7 +23,7 @@ fun mapaParaSessao(m: Map<String, Any?>): Sessao? = try {
         id = (m["id"] as Number).toLong(), letra = m["letra"] as String, inicio = (m["inicio"] as Number).toLong(),
         fim = (m["fim"] as? Number)?.toLong(), cargas = mapa(m["cargas"]),
         feitos = (m["feitos"] as? List<*>)?.map { it.toString() }.orEmpty(),
-        microciclo = (m["microciclo"] as? Number)?.toInt() ?: 1, relato = m["relato"] as? String ?: "", maquinas = mapa(m["maquinas"]),
+        microciclo = (m["microciclo"] as? Number)?.toInt() ?: 1, relato = m["relato"] as? String ?: "", maquinas = mapa(m["maquinas"]), reps = mapa(m["reps"]),
     )
 } catch (_: Exception) {
     null

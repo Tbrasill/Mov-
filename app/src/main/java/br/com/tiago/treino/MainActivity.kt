@@ -14,7 +14,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -557,11 +559,13 @@ private fun MaquinaDialog(inicial: String, sugestoes: List<String>, salvar: (Str
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CartaoExercicio(
     vm: TreinoViewModel, ex: Exercicio, sessao: Sessao?, cor: Color,
     abrirVideo: (Exercicio, Boolean) -> Unit, evolucao: (String) -> Unit, aoFeito: () -> Unit,
 ) {
+    var editandoReps by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Cartao).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clickable(enabled = ex.videos.isNotEmpty()) { abrirVideo(ex, false) }) {
@@ -605,18 +609,27 @@ private fun CartaoExercicio(
                 Text(if (feito) "Feito" else "Marcar como feito", color = if (feito) sobre(cor) else Texto)
             }
         } else {
-            Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Até 4 séries cabem na largura (todas visíveis); acima disso a fileira rola de lado.
+            val cabem = ex.series.size <= 4
+            Row(
+                (if (cabem) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())).padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 ex.series.forEachIndexed { i, faixa ->
                     val k = chave(ex, i)
                     val feito = sessao != null && k in sessao.feitos
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(74.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = if (cabem) Modifier.weight(1f) else Modifier.width(74.dp)) {
+                        val reps = sessao?.reps?.get(k)
                         Box(
                             Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp)).background(if (feito) cor else Cartao2)
-                                .clickable(enabled = sessao != null) { vm.alternarFeito(k); if (!feito) aoFeito() },
+                                .combinedClickable(enabled = sessao != null, onLongClick = { editandoReps = i }) { vm.alternarFeito(k); if (!feito) aoFeito() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (feito) Icon(Icons.Default.Check, null, tint = sobre(cor))
-                            else Text("%02d".format(i + 1), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Suave)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (feito) Icon(Icons.Default.Check, null, tint = sobre(cor), modifier = Modifier.size(if (reps != null) 20.dp else 24.dp))
+                                else Text("%02d".format(i + 1), fontWeight = FontWeight.Bold, fontSize = if (reps != null) 16.sp else 18.sp, color = Suave)
+                                if (reps != null) Text("$reps reps", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (feito) sobre(cor) else Texto)
+                            }
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(faixa, color = Suave, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp, modifier = Modifier.height(28.dp))
@@ -645,6 +658,31 @@ private fun CartaoExercicio(
                 }
             }
         }
+    }
+    editandoReps?.let { n ->
+        val k = chave(ex, n)
+        var texto by remember(n) { mutableStateOf(sessao?.reps?.get(k).orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { editandoReps = null },
+            title = { Text("Série ${"%02d".format(n + 1)} · repetições") },
+            text = {
+                Column {
+                    Text("${ex.nome}${ex.series.getOrNull(n)?.let { " · faixa $it" }.orEmpty()}", color = Suave, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = texto, onValueChange = { texto = it.filter { c -> c.isDigit() }.take(3) }, singleLine = true,
+                        label = { Text("Repetições feitas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { vm.setReps(k, texto); editandoReps = null }) { Text("Salvar") } },
+            dismissButton = {
+                Row {
+                    if (sessao?.reps?.containsKey(k) == true) TextButton(onClick = { vm.setReps(k, ""); editandoReps = null }) { Text("Limpar") }
+                    TextButton(onClick = { editandoReps = null }) { Text("Cancelar") }
+                }
+            },
+        )
     }
 }
 
@@ -822,7 +860,7 @@ private fun DetalheTela(vm: TreinoViewModel, id: Long, voltar: () -> Unit) {
                             Spacer(Modifier.width(5.dp))
                             Text(if (mq.isEmpty()) "Vincular máquina" else mq, color = if (mq.isEmpty()) Suave else Texto, fontSize = 12.sp)
                         }
-                        Text(ex.series.indices.joinToString("  ·  ") { i -> s.cargas[chave(ex, i)]?.takeIf { it.isNotBlank() }?.let { "${kgBr(it)} kg" } ?: "—" }, color = Suave)
+                        Text(ex.series.indices.joinToString("  ·  ") { i -> s.cargas[chave(ex, i)]?.takeIf { it.isNotBlank() }?.let { "${kgBr(it)} kg" }.let { kg -> val r = s.reps[chave(ex, i)]; if (kg == null) "—" else if (r != null) "$kg × $r" else kg } }, color = Suave)
                     }
                 }
             }
@@ -968,6 +1006,7 @@ private fun InfoTela(vm: TreinoViewModel) {
                         "Quando aumento a carga?" to "Só nos microciclos de progressão (${lista(mcAumento)}): aumente de 5 a 10% e reduza 2 a 3 repetições. O app sugere o valor em cada série.",
                         "E se eu não aguentar a carga sugerida?" to "Mantenha a anterior. A sugestão é um guia: você escolhe o peso que consegue ou que a máquina permite.",
                         "E quando só mantenho?" to "Mantenha a carga e busque o limite máximo da faixa de repetições ou melhore a técnica.",
+                        "Como registro as repetições?" to "É opcional. Segure o dedo no número da série (01, 02…) e digite quantas repetições fez. Um toque rápido no número só marca a série como feita.",
                         "O que é falha?" to "Falha técnica: perdeu o padrão de movimento, não insista.",
                         "Quando envio fotos?" to "Ao fim dos microciclos ${lista(mcFotos)}, com o relatório para o Gabriel.",
                         "Quanto de aeróbico?" to "180 min por semana, entre 130 e 140 bpm.",

@@ -88,6 +88,8 @@ data class Sessao(
     val relato: String = "",
     /** Máquina/marca usada em cada exercício (chave = nome do exercício). */
     val maquinas: Map<String, String> = emptyMap(),
+    /** Repetições feitas em cada série (opcional; mesma chave das cargas). */
+    val reps: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -293,6 +295,13 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     fun setCarga(chave: String, valor: String) {
         val a = estado.atual ?: return
         salvar(estado.copy(atual = a.copy(cargas = a.cargas + (chave to valor))))
+    }
+
+    fun setReps(chave: String, valor: String) {
+        val a = estado.atual ?: return
+        val v = valor.filter { it.isDigit() }.take(3)
+        val feitos = if (v.isNotEmpty() && chave !in a.feitos) a.feitos + chave else a.feitos
+        salvar(estado.copy(atual = a.copy(reps = if (v.isEmpty()) a.reps - chave else a.reps + (chave to v), feitos = feitos)))
     }
 
     fun alternarFeito(chave: String) {
