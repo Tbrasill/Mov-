@@ -1,7 +1,7 @@
 # Movê · Banco de dados e papéis
 
 Registro das decisões do back do aplicativo. Banco: Firestore `geral` (projeto Firebase `myfit-cb1dc`, região `southamerica-east1`).
-Situação em 21/12/2026: **fases 1 e 2 concluídas**. Fase 1: bancos e plano carregados por `tools/seed_firestore.py`, regras publicadas. Fase 2: o app espelha o estado e as sessões em `usuarios/{uid}` (arquivo local `estado.json` continua sendo a fonte; sincronização em segundo plano, com fila offline do SDK; arquivo `Sync.kt` e bloco de backup em `Data.kt`). O plano ainda vem de `app/src/main/assets/plano.json`. Fases 3 a 5 pendentes.
+Situação em 21/12/2026: **fases 1 a 3 concluídas**. Fase 1: bancos e plano carregados por `tools/seed_firestore.py`. Fase 2: o app espelha o estado e as sessões em `usuarios/{uid}` (o arquivo local `estado.json` continua sendo a fonte; `Sync.kt` e o bloco de backup em `Data.kt`). Fase 3: o app baixa o plano do Firestore e guarda uma cópia; `assets/plano.json` é a reserva. Fases 4 e 5 pendentes.
 
 ## 1. Papéis
 
@@ -58,18 +58,23 @@ Todo documento dos bancos e dos planos leva `treinadorId`/`donoId`, para ligar a
 4. **Aprovada:** cria-se `exercicios/{id}` (global) e o vídeo entra em `exercicios/{id}/videos` com a visibilidade escolhida. O exercício fica disponível a todos, mas o vídeo "só meu" continua privado ao treinador.
 5. **Recusada:** o treinador vê o motivo e pode reenviar.
 
-## 5. Regras de segurança (rascunho)
+## 5. Segurança
 
-- Banco global (`exercicios`, `tecnicas`, `tiposTreino`): leitura para qualquer usuário logado; escrita só admin.
-- `.../videos`: ler se `visibilidade == "plataforma"`, ou se `donoId == uid`, ou se o usuário é aluno desse treinador. Treinador cria vídeos com `donoId == uid`. Oficiais só admin.
-- `planos`: treinador lê e escreve os seus; aluno só lê o dele.
-- `usuarios/{uid}` e `sessoes`: só o próprio usuário (e o treinador dele, leitura).
-- `solicitacoes`: treinador cria e lê as suas; admin lê e resolve.
-- Continua valendo `email_verified == true`. O arquivo `firestore.rules` publicado hoje é o provisório (só a conta do Tiago).
+Regras em `firestore.rules`, publicadas no banco `geral` em 21/12/2026 e testadas com a API de teste de regras.
+
+- Ter conta no Firebase Auth não basta: só acessa quem tem `usuarios/{uid}`, criado pelo admin.
+- O usuário não muda `papel`, `treinadorId` nem `planoId` e não apaga o próprio perfil.
+- Banco global (`exercicios`, `tecnicas`, `tiposTreino`, `treinadores`): membro lê; só admin escreve.
+- `planos`: o aluno lê o dele; só admin escreve.
+- `sessoes`: o próprio usuário e o admin.
+- `solicitacoes`: só quem tem papel de treinador cria; admin resolve.
+- O banco tem proteção contra exclusão. Recuperação pontual e backup agendado estão desligados.
+
+Falta para a fase 4: treinador escrever planos e vídeos próprios e ler os dados dos seus alunos. Para liberar alguém: criar `usuarios/{uid}` e incluir o e-mail na trava do app (`Login.kt`).
 
 ## 6. Fases
 
-1. **Carga inicial** por script a partir de `tools/build_data.py`: `treinadores/gabriel`, 55 exercícios, técnicas, plano atual e os vídeos do canal como oficiais. Publicar as regras.
+1. **Carga inicial** por script a partir de `tools/build_data.py`: `treinadores/gabriel`, 49 exercícios, técnicas, plano atual e os vídeos do canal como oficiais. Publicar as regras.
 2. **Sincronização do aluno:** estado e sessões no Firestore, com cache offline do SDK; ao entrar num celular novo, o app baixa tudo.
 3. **App lê o plano e os bancos do Firestore** (o plano em `assets` fica como reserva offline).
 4. **Visão do treinador:** montar plano, escolher exercícios dos bancos, vincular vídeos, solicitar cadastro.

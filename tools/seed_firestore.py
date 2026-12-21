@@ -3,7 +3,8 @@
 
 Uso:  python3 tools/seed_firestore.py            # só mostra o que gravaria (dry-run)
       python3 tools/seed_firestore.py --gravar   # grava no Firestore
-Idempotente: usa ids fixos e substitui os documentos.
+Usa ids fixos e SOBRESCREVE os campos que grava (edições feitas direto no banco nesses campos se perdem).
+Preserva os vínculos com contas (`treinadores.uid` e `planos.alunoId`) e campos que o script não conhece.
 O acesso vem do `gcloud auth` (conta do Tiago); não guarda credenciais.
 """
 import json, re, subprocess, sys, unicodedata, urllib.request
@@ -33,13 +34,14 @@ def valor(v):
 
 
 def doc(caminho, campos):
-    return {"update": {"name": f"{BASE}/{caminho}", "fields": {k: valor(v) for k, v in campos.items()}}}
+    return {"update": {"name": f"{BASE}/{caminho}", "fields": {k: valor(v) for k, v in campos.items()}},
+            "updateMask": {"fieldPaths": list(campos)}}
 
 
 def montar():
     plano = json.loads((RAIZ / "app/src/main/assets/plano.json").read_text())
     docs = []
-    docs.append(doc(f"treinadores/{TREINADOR}", {"nome": plano["treinador"], "cref": plano["cref"], "uid": None}))
+    docs.append(doc(f"treinadores/{TREINADOR}", {"nome": plano["treinador"], "cref": plano["cref"]}))
 
     tipos = {"PUSH": "Push", "PULL": "Pull", "LEGS": "Legs", "LEGS & PULL": "Legs & Pull"}
     def tipo_de(nome):
@@ -75,7 +77,7 @@ def montar():
 
     pid = "treino-12-tiago"
     docs.append(doc(f"planos/{pid}", {
-        "treinadorId": TREINADOR, "alunoId": None, "nome": "Treino 12", "vigencia": "12 semanas",
+        "treinadorId": TREINADOR, "nome": "Treino 12", "vigencia": "12 semanas",
         "observacoesGerais": plano["observacoesGerais"], "planejamento": plano["planejamento"],
         "microciclos": [{"n": m["n"], "meta": m["meta"], "pctMin": float(m["pctMin"]), "pctMax": float(m["pctMax"]), "aviso": m["aviso"]} for m in plano["microciclos"]],
     }))

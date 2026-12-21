@@ -1,6 +1,6 @@
 rules_version = '2';
 // Movê · regras do Firestore `geral` (ver docs/banco-de-dados.md, seção 5).
-// Hoje só existe um admin (a conta do Tiago); treinadores e alunos entram nas fases seguintes.
+// Só entra quem o admin cadastrou em usuarios/{uid}: ter conta no Firebase Auth não basta.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,62 +10,70 @@ service cloud.firestore {
     function admin() {
       return logado() && request.auth.token.email == 'tiagobrasilll@gmail.com';
     }
+    function perfil() {
+      return /databases/$(database)/documents/usuarios/$(request.auth.uid);
+    }
+    function membro() {
+      return admin() || (logado() && exists(perfil()));
+    }
+    function treinador() {
+      return membro() && get(perfil()).data.papel == 'treinador';
+    }
     function dono(uid) {
-      return logado() && request.auth.uid == uid;
+      return membro() && request.auth.uid == uid;
     }
 
-    // Perfil e sessões do próprio usuário.
-    // O papel não pode ser alterado pelo próprio usuário (só o admin muda).
+    // Perfil: só o admin cadastra e apaga. O dono não muda papel, treinador nem plano.
     match /usuarios/{uid} {
       allow read: if dono(uid) || admin();
-      allow create: if admin() || (dono(uid) && request.resource.data.papel == 'aluno');
-      allow update: if admin() || (dono(uid) && request.resource.data.papel == resource.data.papel);
-      allow delete: if admin();
-      match /{sub=**} {
+      allow create, delete: if admin();
+      allow update: if admin() || (dono(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['papel', 'treinadorId', 'planoId']));
+      match /sessoes/{id} {
         allow read, write: if dono(uid) || admin();
       }
     }
 
-    // Bancos globais: qualquer usuário logado lê; só o admin escreve.
+    // Bancos globais: qualquer membro lê; só o admin escreve.
     match /exercicios/{id} {
-      allow read: if logado();
+      allow read: if membro();
       allow write: if admin();
       match /videos/{v} {
-        allow read: if logado() && (resource.data.visibilidade == 'plataforma' || resource.data.donoId == request.auth.uid || admin());
+        allow read: if membro() && (resource.data.visibilidade == 'plataforma' || resource.data.donoId == request.auth.uid || admin());
         allow write: if admin();
       }
     }
     match /tecnicas/{id} {
-      allow read: if logado();
+      allow read: if membro();
       allow write: if admin();
       match /videos/{v} {
-        allow read: if logado() && (resource.data.visibilidade == 'plataforma' || resource.data.donoId == request.auth.uid || admin());
+        allow read: if membro() && (resource.data.visibilidade == 'plataforma' || resource.data.donoId == request.auth.uid || admin());
         allow write: if admin();
       }
     }
     match /tiposTreino/{id} {
-      allow read: if logado();
+      allow read: if membro();
       allow write: if admin();
     }
     match /treinadores/{id} {
-      allow read: if logado();
+      allow read: if membro();
       allow write: if admin();
     }
 
     // Planos: o aluno lê o dele; escrita só admin por enquanto.
     match /planos/{id} {
-      allow read: if admin() || (logado() && resource.data.alunoId == request.auth.uid);
+      allow read: if admin() || (membro() && resource.data.alunoId == request.auth.uid);
       allow write: if admin();
       match /treinos/{letra} {
-        allow read: if admin() || (logado() && get(/databases/$(database)/documents/planos/$(id)).data.alunoId == request.auth.uid);
+        allow read: if admin() || (membro() && get(/databases/$(database)/documents/planos/$(id)).data.alunoId == request.auth.uid);
         allow write: if admin();
       }
     }
 
-    // Pedidos de cadastro de exercício/técnica: o treinador cria e lê os seus; o admin resolve.
+    // Pedidos de cadastro: só treinador cria e lê os seus; o admin resolve.
     match /solicitacoes/{id} {
-      allow create: if logado() && request.resource.data.treinadorId == request.auth.uid && request.resource.data.status == 'pendente';
-      allow read: if admin() || (logado() && resource.data.treinadorId == request.auth.uid);
+      allow create: if treinador() && request.resource.data.treinadorId == request.auth.uid && request.resource.data.status == 'pendente';
+      allow read: if admin() || (membro() && resource.data.treinadorId == request.auth.uid);
       allow update, delete: if admin();
     }
   }
