@@ -327,8 +327,16 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     /** O cardio de um treino descartado ou apagado continua registrado, como avulso. */
     private fun soltarCardios(sessao: Long?) = estado.cardios.map { if (sessao != null && it.sessaoId == sessao) it.copy(sessaoId = null) else it }
 
-    fun novoCardio(quando: Long, minutos: Int, sessaoId: Long? = null) =
-        salvar(estado.copy(cardios = estado.cardios + Cardio(System.currentTimeMillis(), quando, minutos, sessaoId)))
+    /** `minutos` 0 = o aluno informou que não fez cardio no dia; um lançamento novo no mesmo dia substitui esse aviso. */
+    fun novoCardio(quando: Long, minutos: Int, sessaoId: Long? = null) {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val dia = fmt.format(Date(quando))
+        val naoFiz = estado.cardios.filter { it.minutos == 0 && fmt.format(Date(it.quando)) == dia }.map { it.id }
+        salvar(estado.copy(
+            cardios = estado.cardios.filterNot { it.id in naoFiz } + Cardio(System.currentTimeMillis(), quando, minutos, sessaoId),
+            cardiosApagados = estado.cardiosApagados + naoFiz,
+        ))
+    }
 
     fun mudarCardio(id: Long, minutos: Int) = salvar(estado.copy(cardios = estado.cardios.map { if (it.id == id) it.copy(minutos = minutos) else it }))
 
@@ -425,15 +433,6 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val base = ultimaCarga(ex, i)?.toDoubleOrNull() ?: return null
         fun r(v: Double) = fmtKg(Math.round(v * 2) / 2.0)
         return "${r(base * (1 + m.pctMin / 100))}–${r(base * (1 + m.pctMax / 100))} kg"
-    }
-
-    fun moverSequencia(i: Int, delta: Int) {
-        val seq = estado.sequencia.toMutableList()
-        val j = i + delta
-        if (j !in seq.indices) return
-        val sugeridaLetra = sugerido
-        seq[i] = seq[j].also { seq[j] = seq[i] }
-        salvar(estado.copy(sequencia = seq, proximo = seq.indexOf(sugeridaLetra).coerceAtLeast(0)))
     }
 
     fun definirProximo(letra: String) {
