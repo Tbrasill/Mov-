@@ -144,7 +144,7 @@ fun App(vm: TreinoViewModel = viewModel()) {
     CompositionLocalProvider(LocalAbrirOrientacoes provides { origemInfo = tela; tela = Tela.Info }) {
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         when (val t = tela) {
-            Tela.Home -> Home(vm, ::ir)
+            Tela.Home -> Home(vm, ::ir) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
             is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }, { ir(Tela.Detalhe(it)) }) { quando -> vm.iniciar(t.letra, quando); tela = Tela.Sessao(t.letra) }
             is Tela.Sessao -> SessaoTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) })
             Tela.Sequencia -> SequenciaTela(vm)
@@ -215,16 +215,16 @@ private fun Miniatura(id: String?, tamanho: Int, modifier: Modifier = Modifier) 
     }
 }
 
+/** "LEGS & PULL" -> "Legs & Pull". */
+private fun nomeBonito(n: String) = n.lowercase(PtBr).split(" ").joinToString(" ") { p -> p.replaceFirstChar { it.uppercase() } }
+
 @Composable
-private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit) {
+private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit, comecar: (String, Long) -> Unit) {
     val e = vm.estado
-    val cal = Calendar.getInstance()
-    val mes = cal.get(Calendar.MONTH); val ano = cal.get(Calendar.YEAR)
-    val doMes = e.sessoes.filter { Calendar.getInstance().apply { timeInMillis = it.inicio }.let { c -> c.get(Calendar.MONTH) == mes && c.get(Calendar.YEAR) == ano } }
     val atual = e.atual
     val letra = atual?.letra ?: vm.sugerido
-    val t = vm.treino(letra)
-    val cor = corTreino(letra)
+    var escolhendoDia by remember { mutableStateOf(false) }
+    var cardio by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -233,93 +233,148 @@ private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit) {
                 Avatar(46.dp) { ir(Tela.Perfil) }
             }
         }
+        item { MicroCartao(vm) }
+        item { SemanaFaixa(vm, ir) }
+        item { ProximoCartao(vm, letra, ir) { escolhendoDia = true } }
+        item { OutrosTreinos(vm, letra, ir) }
         item {
-            val meta = vm.metaAtual
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("MICROCICLO ${e.microciclo.coerceAtMost(vm.totalMicrociclos)} DE ${vm.totalMicrociclos}", color = Lima, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                    Text("${e.sequencia.count { vm.feitoNoMicro(it) != null }}/${e.sequencia.size} treinos", color = Suave, fontSize = 12.sp)
+            val hoje = diaChave(System.currentTimeMillis())
+            val minutos = e.cardios.filter { diaChave(it.quando) == hoje }.sumOf { it.minutos }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Cartao2).clickable { cardio = true }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Text("+ Registrar cardio", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                    for (n in 1..vm.totalMicrociclos) Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(50)).background(if (n < e.microciclo) Lima else if (n == e.microciclo) Lima.copy(alpha = 0.55f) else Cartao2))
-                }
-                if (meta != null) { Spacer(Modifier.height(10.dp)); Text(meta.meta, fontSize = 14.sp) }
-                vm.avisoPendente?.let { Text(it, color = Laranja, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
+                if (minutos > 0) Text("Cardio hoje: $minutos min · ver no calendário", color = Suave, fontSize = 13.sp, modifier = Modifier.clickable { ir(Tela.Calendario) }.padding(top = 8.dp))
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(Color.White).padding(18.dp)) {
-                    Column(Modifier.align(Alignment.CenterStart)) {
-                        Text("${doMes.size}", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Texto, lineHeight = 44.sp)
-                        Text("treinos no mês", color = Color(0xFF4A4F5C), fontSize = 13.sp)
-                    }
+    }
+    if (escolhendoDia) DiaDialog(letra, { escolhendoDia = false }) { comecar(letra, it) }
+    if (cardio) CardioDialog(vm, null, System.currentTimeMillis(), null) { cardio = false }
+}
+
+@Composable
+private fun MicroCartao(vm: TreinoViewModel) {
+    val e = vm.estado
+    val total = e.sequencia.size
+    val feitos = e.sequencia.count { vm.feitoNoMicro(it) != null }
+    val faltam = total - feitos
+    // Previsão: ritmo de todos os treinos da sequência por semana, contado do último dia já treinado (hoje ou ontem).
+    val previsao = Calendar.getInstance().apply {
+        val hoje = diaChave(timeInMillis)
+        if (e.sessoes.none { diaChave(it.inicio) == hoje }) add(Calendar.DAY_OF_MONTH, -1)
+        add(Calendar.DAY_OF_MONTH, (faltam * 7 + total - 1) / total.coerceAtLeast(1))
+    }.timeInMillis
+    val abrirOrient = LocalAbrirOrientacoes.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).clickable { abrirOrient() }.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("MICROCICLO ${e.microciclo.coerceAtMost(vm.totalMicrociclos)} DE ${vm.totalMicrociclos}", color = Lima, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+            Text("$feitos/$total treinos", color = Suave, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+            for (n in 1..total) Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(50)).background(if (n <= feitos) Lima else Cartao2))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("${if (faltam == 1) "Falta 1 treino" else "Faltam $faltam treinos"} · previsão: ${dia(previsao)}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        vm.avisoPendente?.let { Text(it, color = Laranja, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
+    }
+}
+
+/** Semana de segunda a domingo: o dia treinado mostra a letra; o ponto azul-claro marca cardio. */
+@Composable
+private fun SemanaFaixa(vm: TreinoViewModel, ir: (Tela) -> Unit) {
+    val e = vm.estado
+    val hoje = diaChave(System.currentTimeMillis())
+    val segunda = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -((get(Calendar.DAY_OF_WEEK) + 5) % 7)) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        listOf("SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM").forEachIndexed { i, nome ->
+            val d = (segunda.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, i) }
+            val chaveDia = diaChave(d.timeInMillis)
+            val treinos = e.sessoes.filter { diaChave(it.inicio) == chaveDia }
+            val ultimo = treinos.lastOrNull()
+            val temCardio = e.cardios.any { diaChave(it.quando) == chaveDia }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(nome, color = if (chaveDia == hoje) Lima else Suave, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .background(if (ultimo != null) corTreino(ultimo.letra) else Cartao)
+                        .border(1.5.dp, if (chaveDia == hoje) Lima else Cartao2, CircleShape)
+                        .clickable { if (ultimo != null) ir(Tela.Detalhe(ultimo.id)) else ir(Tela.Calendario) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (ultimo != null) treinos.joinToString("") { it.letra }.takeLast(2) else "${d.get(Calendar.DAY_OF_MONTH)}",
+                        color = if (ultimo != null) Color.White else Texto, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                    )
                 }
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(Azul).padding(18.dp)) {
-                    Column(Modifier.align(Alignment.CenterStart)) {
-                        Text("${doMes.sumOf { it.feitos.size }}", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 44.sp)
-                        Text("séries no mês", color = Color(0xFFD5DBFF), fontSize = 13.sp)
+                Spacer(Modifier.height(4.dp))
+                Box(Modifier.size(5.dp).clip(CircleShape).background(if (temCardio) Ciano else Color.Transparent))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProximoCartao(vm: TreinoViewModel, letra: String, ir: (Tela) -> Unit, comecar: () -> Unit) {
+    val atual = vm.estado.atual
+    val cor = corTreino(letra)
+    val abrir = { ir(if (atual != null) Tela.Sessao(letra) else Tela.Ver(letra)) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cor).clickable { abrir() }.padding(18.dp)) {
+        Text(if (atual != null) "EM ANDAMENTO" else "PRÓXIMO TREINO", color = sobre(cor).copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+        Text("Treino $letra · ${nomeBonito(vm.treino(letra)?.nome.orEmpty())}", color = sobre(cor), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White).clickable { if (atual != null) abrir() else comecar() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+            Text(if (atual != null) "Continuar treino $letra" else "Começar treino $letra", color = cor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+        if (atual != null) Text("Descartar treino em andamento", color = sobre(cor).copy(alpha = 0.75f), fontSize = 13.sp,
+            modifier = Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).clickable { vm.descartarAtual() })
+    }
+}
+
+/** Qualquer treino pode ser feito em qualquer dia; o sugerido continua esperando. */
+@Composable
+private fun OutrosTreinos(vm: TreinoViewModel, letra: String, ir: (Tela) -> Unit) {
+    val e = vm.estado
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).padding(16.dp)) {
+        Text(if (e.atual != null) "Outros treinos" else "Quer fazer outro hoje? Toque nele.", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth()) {
+            e.sequencia.filter { it != letra }.forEach { l ->
+                val feito = vm.feitoNoMicro(l) != null
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).background(if (feito) Cartao2 else Color.Transparent)
+                            .border(1.5.dp, if (feito) Lima else Cartao2, CircleShape).clickable { ir(Tela.Ver(l)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (feito) Icon(Icons.Default.Check, "Treino $l feito", tint = Lima)
+                        else Text(l, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(nomeBonito(vm.treino(l)?.nome?.substringBefore(" ").orEmpty()), color = Suave, fontSize = 11.sp)
                 }
             }
         }
-        item {
-            Text("Sequência", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                e.sequencia.forEachIndexed { i, l ->
-                    val prox = i == e.proximo && atual == null
-                    val feitoCiclo = vm.feitoNoMicro(l) != null
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(vm.treino(l)?.nome?.substringBefore(" ")?.take(5).orEmpty(), color = Suave, fontSize = 11.sp)
-                        Spacer(Modifier.height(6.dp))
-                        Box(
-                            Modifier.size(52.dp).clip(CircleShape)
-                                .background(if (prox) corTreino(l) else if (feitoCiclo) Cartao2 else Color.Transparent)
-                                .border(if (prox) 0.dp else 1.5.dp, if (feitoCiclo) Lima else Cartao2, CircleShape)
-                                .clickable { ir(Tela.Ver(l)) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (feitoCiclo) Icon(Icons.Default.Check, null, tint = Lima)
-                            else Text(l, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (prox) sobre(corTreino(l)) else Texto)
-                        }
-                    }
-                }
-            }
+        if (e.atual == null && vm.feitoNoMicro(letra) == null) Text("O $letra continua esperando por você.", color = Suave, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** Onde o aluno está no plano: microciclo, treinos feitos e a meta. Aparece nas telas de treino. */
+@Composable
+private fun MicroResumo(vm: TreinoViewModel) {
+    val e = vm.estado
+    val abrirOrient = LocalAbrirOrientacoes.current
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).clickable { abrirOrient() }.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("MICROCICLO ${e.microciclo.coerceAtMost(vm.totalMicrociclos)} DE ${vm.totalMicrociclos}", color = Lima, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+            Text("${e.sequencia.count { vm.feitoNoMicro(it) != null }}/${e.sequencia.size} treinos", color = Suave, fontSize = 12.sp)
         }
-        item {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cor).clickable { ir(if (atual != null) Tela.Sessao(letra) else Tela.Ver(letra)) }.padding(22.dp)) {
-                Column {
-                    Text(if (atual != null) "EM ANDAMENTO" else "PRÓXIMO TREINO", color = sobre(cor).copy(alpha = 0.7f), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
-                    Text("Treino $letra", color = sobre(cor), fontSize = 36.sp, fontWeight = FontWeight.Bold)
-                    Text(t?.nome.orEmpty(), color = sobre(cor), fontSize = 18.sp)
-                    Spacer(Modifier.height(12.dp))
-                    val grupos = t?.exercicios?.map { it.grupo }?.filter { it !in listOf("Alongamento", "Mobilidade", "Abdome", "Ativação") }?.distinct().orEmpty()
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        grupos.forEach { g ->
-                            Text(g, color = sobre(cor), fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(sobre(cor).copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 6.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val fotos = t?.exercicios?.filter { it.carga }?.mapNotNull { it.videos.firstOrNull() }?.take(4).orEmpty()
-                        Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
-                            fotos.forEach { Miniatura(it, 46, Modifier.border(2.dp, cor, RoundedCornerShape(12.dp))) }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Text("${t?.exercicios?.size ?: 0} exercícios", color = sobre(cor), fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (atual != null) "Abrir treino em andamento" else "Abrir treino", color = sobre(cor), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = sobre(cor))
-                    }
-                    if (atual != null) Text("Descartar treino em andamento", color = sobre(cor).copy(alpha = 0.75f), fontSize = 13.sp,
-                        modifier = Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).clickable { vm.descartarAtual() })
-                }
-            }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            for (n in 1..vm.totalMicrociclos) Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(50)).background(if (n < e.microciclo) Lima else if (n == e.microciclo) Lima.copy(alpha = 0.55f) else Cartao2))
         }
+        vm.metaAtual?.let { Spacer(Modifier.height(10.dp)); Text(it.meta, fontSize = 14.sp) }
     }
 }
 
@@ -346,11 +401,11 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text("${treino.nome} · $feitos de $total séries", color = Suave, fontSize = 13.sp)
-            vm.metaAtual?.let { val abrirOrient = LocalAbrirOrientacoes.current; Text("Microciclo ${vm.estado.microciclo}: ${it.meta} ›", color = Lima, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp).clickable { abrirOrient() }) }
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(progress = { if (total == 0) 0f else (feitos.toFloat() / total).coerceIn(0f, 1f) }, color = cor, trackColor = Cartao2, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)))
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { MicroResumo(vm) }
             if (treino.nota.isNotEmpty()) item {
                 Text(treino.nota.joinToString(" "), color = Lima, fontSize = 14.sp)
             }
@@ -488,7 +543,6 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
     var confirmarTroca by remember { mutableStateOf(false) }
     var escolhendoDia by remember { mutableStateOf(false) }
     val feito = vm.feitoNoMicro(letra)
-    val ctx = androidx.compose.ui.platform.LocalContext.current
     var abertoPrep by rememberSaveable { mutableStateOf(false) }
     var abertoTreino by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -499,9 +553,9 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text("${treino.nome} · ${treino.exercicios.size} exercícios", color = Suave, fontSize = 13.sp)
-            vm.metaAtual?.let { val abrirOrient = LocalAbrirOrientacoes.current; Text("Microciclo ${vm.estado.microciclo}: ${it.meta} ›", color = Lima, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp).clickable { abrirOrient() }) }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { MicroResumo(vm) }
             if (feito != null && atual?.letra != letra) item {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).clickable { verRegistro(feito.id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Check, null, tint = Lima)
@@ -538,14 +592,20 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
         confirmButton = { TextButton(onClick = { confirmarTroca = false; escolhendoDia = true }) { Text("Iniciar $letra") } },
         dismissButton = { TextButton(onClick = { confirmarTroca = false }) { Text("Cancelar") } },
     )
-    if (escolhendoDia) AlertDialog(
-        onDismissRequest = { escolhendoDia = false },
+    if (escolhendoDia) DiaDialog(letra, { escolhendoDia = false }, comecar)
+}
+
+@Composable
+private fun DiaDialog(letra: String, fechar: () -> Unit, comecar: (Long) -> Unit) {
+    val ctx = LocalContext.current
+    AlertDialog(
+        onDismissRequest = fechar,
         title = { Text("Que dia é este treino?") },
         text = { Text("O treino $letra fica registrado no calendário no dia escolhido.") },
-        confirmButton = { TextButton(onClick = { escolhendoDia = false; comecar(System.currentTimeMillis()) }) { Text("Hoje, ${dia(System.currentTimeMillis())}") } },
+        confirmButton = { TextButton(onClick = { fechar(); comecar(System.currentTimeMillis()) }) { Text("Hoje, ${dia(System.currentTimeMillis())}") } },
         dismissButton = {
             TextButton(onClick = {
-                escolhendoDia = false
+                fechar()
                 escolherDia(ctx, System.currentTimeMillis()) { a, m, d -> comecar(noDia(System.currentTimeMillis(), a, m, d)) }
             }) { Text("Outro dia") }
         },
@@ -750,41 +810,43 @@ private fun CardioCartao(vm: TreinoViewModel, lista: List<Cardio>, quando: Long?
         }
         if (quando != null) Text("+ Registrar cardio", color = Lima, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).clickable { novo = true }.padding(vertical = 8.dp))
     }
-    if (novo || editando != null) {
-        val c = editando
-        fun fechar() { novo = false; editando = null }
-        var texto by remember(c?.id) { mutableStateOf(c?.minutos?.toString().orEmpty()) }
-        val minutos = texto.toIntOrNull() ?: 0
-        AlertDialog(
-            onDismissRequest = { fechar() },
-            title = { Text("Cardio") },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = texto, onValueChange = { texto = it.filter { d -> d.isDigit() }.take(3) }, singleLine = true,
-                        label = { Text("Quantos minutos?") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(10, 20, 30, 45).forEach { m ->
-                            Text("$m", modifier = Modifier.clip(RoundedCornerShape(50)).background(Cartao2).clickable { texto = "$m" }.padding(horizontal = 16.dp, vertical = 10.dp))
-                        }
+    if (novo || editando != null) CardioDialog(vm, editando, quando, sessaoId) { novo = false; editando = null }
+}
+
+/** Minutos de um cardio: `c` nulo registra um novo em `quando`. */
+@Composable
+private fun CardioDialog(vm: TreinoViewModel, c: Cardio?, quando: Long?, sessaoId: Long?, fechar: () -> Unit) {
+    var texto by remember(c?.id) { mutableStateOf(c?.minutos?.toString().orEmpty()) }
+    val minutos = texto.toIntOrNull() ?: 0
+    AlertDialog(
+        onDismissRequest = fechar,
+        title = { Text("Cardio") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = texto, onValueChange = { texto = it.filter { d -> d.isDigit() }.take(3) }, singleLine = true,
+                    label = { Text("Quantos minutos?") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                )
+                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10, 20, 30, 45).forEach { m ->
+                        Text("$m", modifier = Modifier.clip(RoundedCornerShape(50)).background(Cartao2).clickable { texto = "$m" }.padding(horizontal = 16.dp, vertical = 10.dp))
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(enabled = minutos > 0, onClick = {
-                    if (c != null) vm.mudarCardio(c.id, minutos) else if (quando != null) vm.novoCardio(quando, minutos, sessaoId)
-                    fechar()
-                }) { Text("Salvar") }
-            },
-            dismissButton = {
-                Row {
-                    if (c != null) TextButton(onClick = { vm.apagarCardio(c.id); fechar() }) { Text("Excluir") }
-                    TextButton(onClick = { fechar() }) { Text("Cancelar") }
-                }
-            },
-        )
-    }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = minutos > 0, onClick = {
+                if (c != null) vm.mudarCardio(c.id, minutos) else if (quando != null) vm.novoCardio(quando, minutos, sessaoId)
+                fechar()
+            }) { Text("Salvar") }
+        },
+        dismissButton = {
+            Row {
+                if (c != null) TextButton(onClick = { vm.apagarCardio(c.id); fechar() }) { Text("Excluir") }
+                TextButton(onClick = { fechar() }) { Text("Cancelar") }
+            }
+        },
+    )
 }
 
 @Composable
@@ -1125,7 +1187,7 @@ private fun InfoTela(vm: TreinoViewModel) {
                         "Quando aumento a carga?" to "Só nos microciclos de progressão (${lista(mcAumento)}): aumente de 5 a 10% e reduza 2 a 3 repetições. O app sugere o valor em cada série.",
                         "E se eu não aguentar a carga sugerida?" to "Mantenha a anterior. A sugestão é um guia: você escolhe o peso que consegue ou que a máquina permite.",
                         "E quando só mantenho?" to "Mantenha a carga e busque o limite máximo da faixa de repetições ou melhore a técnica.",
-                        "Como registro o cardio?" to "No fim do treino, no cartão Cardio, toque em Registrar cardio e informe os minutos. Fora do treino, abra o Calendário, escolha o dia e registre ali. O cardio não muda a sequência dos treinos.",
+                        "Como registro o cardio?" to "No fim do treino, no cartão Cardio, toque em Registrar cardio e informe os minutos. Fora do treino, toque em Registrar cardio na tela inicial (vale para hoje) ou abra o Calendário e escolha o dia. O cardio não muda a sequência dos treinos.",
                         "Como registro as repetições?" to "Toque no número da série (01, 02…), digite quantas repetições fez e toque em Concluir série. Pode ficar em branco: a série é marcada como feita do mesmo jeito. O número pode ser maior ou menor que a faixa do plano.",
                         "Como uso o timer?" to "Toque no botão do relógio, no canto da tela do treino: escolha um tempo pronto, digite outro ou ligue o cronômetro, que conta para cima. Também dá para tocar no tempo do exercício (⏱ 01:00) para iniciar o timer com o descanso do plano. Dá para pausar ou somar 30 segundos.",
                         "O que é falha?" to "Falha técnica: perdeu o padrão de movimento, não insista.",
