@@ -1,0 +1,1391 @@
+{
+ "treinador": "Gabriel Cardoso Camargo",
+ "cref": "CREF 046325-G PR",
+ "treinos": [
+  {
+   "letra": "A",
+   "nome": "PUSH A",
+   "nota": [],
+   "exercicios": [
+    {
+     "nome": "Alongamento de Peitoral",
+     "grupo": "Alongamento",
+     "seriesRaw": "4OSEG",
+     "series": [],
+     "tempo": "40 s",
+     "descanso": "00:00",
+     "videoPdf": "orRc4z3OtKM",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "orRc4z3OtKM"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Alongamento de Escapuloumerais",
+     "grupo": "Alongamento",
+     "seriesRaw": "4OSEG",
+     "series": [],
+     "tempo": "40 s",
+     "descanso": "00:00",
+     "videoPdf": "QGb9r3g2L7o",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "QGb9r3g2L7o"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Prancha Lateral",
+     "grupo": "Abdome",
+     "seriesRaw": "2X40 SEG",
+     "series": [],
+     "tempo": "2 × 40 s",
+     "descanso": "00:00",
+     "videoPdf": "2yD05OURga8",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "2yD05OURga8"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Elevação Y no Cross",
+     "grupo": "Mobilidade",
+     "seriesRaw": "3x12-15",
+     "series": [
+      "12-15",
+      "12-15",
+      "12-15"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "PHuiCre8QcI",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "kRcOB2Opnxo",
+      "PHuiCre8QcI"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Crucifixo Inclinado no Cross",
+     "grupo": "Peitoral",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "Lp-rrmhALmM",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "1ZySSo8H1WA",
+      "WbvqkkYlBXU",
+      "EHWb_ggf1zw",
+      "Lp-rrmhALmM"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Supino Reto Articulado",
+     "grupo": "Peitoral",
+     "seriesRaw": "12-15(LEVE), 8-12, 6-10, 6-10",
+     "series": [
+      "12-15 (leve)",
+      "8-12",
+      "6-10",
+      "6-10"
+     ],
+     "tempo": null,
+     "descanso": "01:30",
+     "videoPdf": "x11aUHEeSGY",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "cb7LumMzelo",
+      "C3soeOkTPg4",
+      "ECb53Td6IUQ",
+      "ai8SsqBzQNc",
+      "x11aUHEeSGY"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Supino Inclinado Articulado",
+     "grupo": "Peitoral",
+     "seriesRaw": "8-12, 6-10, 6-10, BACK OFF SET",
+     "series": [
+      "8-12",
+      "6-10",
+      "6-10",
+      "BACK OFF SET"
+     ],
+     "tempo": null,
+     "descanso": "01:30",
+     "videoPdf": "BPu2A8o0nyM",
+     "tecnica": "Back off set",
+     "tecnicaVideo": "69VjJyK1uEY",
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "Xl1Mj1hlMZs",
+      "oieB6ipCuLQ",
+      "AgCs0UOm_X0",
+      "BPu2A8o0nyM"
+     ],
+     "origemVideo": "canal",
+     "tecnicaVideos": [
+      "69VjJyK1uEY"
+     ]
+    },
+    {
+     "nome": "Elevação Lateral com Halteres",
+     "grupo": "Deltoide",
+     "seriesRaw": "12-15, 12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "j0gacuGWmjI",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [
+      "Os drops serão apenas na última série."
+     ],
+     "carga": true,
+     "videos": [
+      "_gFFxduSbwI",
+      "hE87pGhwTn4",
+      "aHaidPbWFTk",
+      "vjnuj5tGY0I",
+      "hbxibXAim7Y",
+      "2OpN3595ptU",
+      "Z-vVfNpB8-k",
+      "PIBPj1TI-Jg",
+      "tEfioEFAtUQ",
+      "j0gacuGWmjI"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Desenvolvimento Máquina",
+     "grupo": "Deltoide",
+     "seriesRaw": "12-15, 8-12, 6-10, BACK OFF SET",
+     "series": [
+      "12-15",
+      "8-12",
+      "6-10",
+      "BACK OFF SET"
+     ],
+     "tempo": null,
+     "descanso": "01:20",
+     "videoPdf": "8qHCodb5Kl4",
+     "tecnica": "Back off set",
+     "tecnicaVideo": "69VjJyK1uEY",
+     "notas": [
+      "Tiago, faça com a pegada pronada e deslize o quadril mais à frente. Sim, depois da elevação."
+     ],
+     "carga": true,
+     "videos": [
+      "x6YUK2uhrrI",
+      "KiaKPS2a1ps",
+      "8qHCodb5Kl4"
+     ],
+     "origemVideo": "canal",
+     "tecnicaVideos": [
+      "69VjJyK1uEY"
+     ]
+    },
+    {
+     "nome": "Tríceps Corda",
+     "grupo": "Tríceps",
+     "seriesRaw": "12-15, 8-12, 8-12, MUSCLE ROUND",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12",
+      "MUSCLE ROUND"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "zJBxr2H0oao",
+     "tecnica": "Muscle round",
+     "tecnicaVideo": "TRMxfGSWM9M",
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "8LwUIQKgpEc",
+      "GunjYVGg6no",
+      "zJBxr2H0oao"
+     ],
+     "origemVideo": "canal",
+     "tecnicaVideos": [
+      "TRMxfGSWM9M"
+     ]
+    },
+    {
+     "nome": "Abdominal Supra Máquina",
+     "grupo": "Abdome",
+     "seriesRaw": "3x12-15",
+     "series": [
+      "12-15",
+      "12-15",
+      "12-15"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": null,
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [],
+     "origemVideo": "pdf"
+    }
+   ]
+  },
+  {
+   "letra": "B",
+   "nome": "PULL",
+   "nota": [
+    "Tiago, se necessário, mantenha as séries preparatórias."
+   ],
+   "exercicios": [
+    {
+     "nome": "Alongamento de Linha Lateral",
+     "grupo": "Alongamento",
+     "seriesRaw": "45SEG",
+     "series": [],
+     "tempo": "45 s",
+     "descanso": "00:00",
+     "videoPdf": "mpzdEam4NBk",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "z611NheRRIg",
+      "mpzdEam4NBk"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Alongamento do Quadrado Lombar",
+     "grupo": "Alongamento",
+     "seriesRaw": "4SEG",
+     "series": [],
+     "tempo": "4 s",
+     "descanso": "00:00",
+     "videoPdf": "R8VC1ja-010",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "R8VC1ja-010"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Mobilidade Boneco de Neve",
+     "grupo": "Mobilidade",
+     "seriesRaw": "1MIN",
+     "series": [],
+     "tempo": "1 min",
+     "descanso": "00:00",
+     "videoPdf": "ZoRc75RPwts",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "gRlnHfQF9lA",
+      "ZoRc75RPwts"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Abdominal Infra Solo",
+     "grupo": "Abdome",
+     "seriesRaw": "3X12-15",
+     "series": [
+      "12-15",
+      "12-15",
+      "12-15"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "bWCl2oSg_7E",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [
+      "Tiago, faça no banco declinado."
+     ],
+     "carga": true,
+     "videos": [
+      "pj0tfSAfAY0",
+      "nJB1DnOUxI8",
+      "bWCl2oSg_7E"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Puxada Supinada",
+     "grupo": "Dorsal",
+     "seriesRaw": "12-15,8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "NlH-Lutovsg",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "0t9w1F8IF38",
+      "NlH-Lutovsg"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Remada Articulada Pronada",
+     "grupo": "Dorsal",
+     "seriesRaw": "12-15, 8-12, 6-10, 6-10",
+     "series": [
+      "12-15",
+      "8-12",
+      "6-10",
+      "6-10"
+     ],
+     "tempo": null,
+     "descanso": "01:30",
+     "videoPdf": "z4fMStpuVBg",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "IOVWRTBwr7Q",
+      "obFUqQi_cpA",
+      "BxZL0aSiXlQ",
+      "NSO5m98g_fs",
+      "z4fMStpuVBg"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Puxada Diagonal",
+     "grupo": "Dorsal",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "Q0ao6oIyuEc",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "EgD_fwAybjo",
+      "Q0ao6oIyuEc"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Remada Baixa Neutra",
+     "grupo": "Dorsal",
+     "seriesRaw": "12-15, 8-12, 6-10",
+     "series": [
+      "12-15",
+      "8-12",
+      "6-10"
+     ],
+     "tempo": null,
+     "descanso": "01:30",
+     "videoPdf": "_SjP7GxI0-M",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "vCzMs95D8GA",
+      "1wz7-MF0ODg",
+      "_SjP7GxI0-M"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Crucifixo Inverso Máquina",
+     "grupo": "Deltoide",
+     "seriesRaw": "12-15, 12-15, 8-12, 8-12+DROP",
+     "series": [
+      "12-15",
+      "12-15",
+      "8-12",
+      "8-12+DROP"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "aXBJVsv7J2U",
+     "tecnica": "Drop set",
+     "tecnicaVideo": "BqeJsmM3rSI",
+     "notas": [
+      "Use a redução de carga do drop para fazer com máxima técnica."
+     ],
+     "carga": true,
+     "videos": [
+      "ri-9jpQ2QJ4",
+      "n-dfit3ykRU",
+      "5U299TNeg80",
+      "d2Zpp-vaq3o",
+      "sLmlw-XtGIU",
+      "aXBJVsv7J2U"
+     ],
+     "origemVideo": "canal",
+     "tecnicaVideos": [
+      "BqeJsmM3rSI"
+     ]
+    },
+    {
+     "nome": "Rosca Direta na Polia",
+     "grupo": "Bíceps",
+     "seriesRaw": "8-12, 8-12, 8-12",
+     "series": [
+      "8-12",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "0NXnumtMd-8",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [
+      "Unilateral."
+     ],
+     "carga": true,
+     "videos": [
+      "1mCBInbJRwc",
+      "0NXnumtMd-8"
+     ],
+     "origemVideo": "canal"
+    }
+   ]
+  },
+  {
+   "letra": "C",
+   "nome": "LEGS",
+   "nota": [],
+   "exercicios": [
+    {
+     "nome": "Alongamento de Iliopsoas",
+     "grupo": "Alongamento",
+     "seriesRaw": "45SEG",
+     "series": [],
+     "tempo": "45 s",
+     "descanso": "00:00",
+     "videoPdf": "obpfdGz4uhU",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "obpfdGz4uhU"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Alongamento de Reto Femoral",
+     "grupo": "Alongamento",
+     "seriesRaw": "45SEG",
+     "series": [],
+     "tempo": "45 s",
+     "descanso": "00:00",
+     "videoPdf": "gGVQc4mvYkQ",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "gGVQc4mvYkQ"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Alongamento de Posteriores Unilateral",
+     "grupo": "Alongamento",
+     "seriesRaw": "45SEG",
+     "series": [],
+     "tempo": "45 s",
+     "descanso": "00:00",
+     "videoPdf": "Jq7vtnZOdJA",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "Jq7vtnZOdJA"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Mobilidade de Quadril e Alongamento de Adutores",
+     "grupo": "Mobilidade",
+     "seriesRaw": "2x12",
+     "series": [
+      "12",
+      "12"
+     ],
+     "tempo": null,
+     "descanso": "00:00",
+     "videoPdf": "PIgb3S1Uad0",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "PIgb3S1Uad0"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Dead Bug",
+     "grupo": "Abdome",
+     "seriesRaw": "3X10",
+     "series": [
+      "10",
+      "10",
+      "10"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "czsR3s4m-ZA",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "Vq7UN3y7bNI",
+      "czsR3s4m-ZA"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Passada Lateral com Miniband nos Pés",
+     "grupo": "Ativação",
+     "seriesRaw": "3X10-8",
+     "series": [
+      "10-8",
+      "10-8",
+      "10-8"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "Zow9_N1vI4k",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [
+      "Faça antes do V-Squat, por favor."
+     ],
+     "carga": true,
+     "videos": [
+      "Zow9_N1vI4k"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "V-Squat Invertido",
+     "grupo": "Quadríceps",
+     "seriesRaw": "6-8(EVE), 10-12, 8-10, 6-8",
+     "series": [
+      "6-8 (leve)",
+      "10-12",
+      "8-10",
+      "6-8"
+     ],
+     "tempo": null,
+     "descanso": "Autosugerido",
+     "videoPdf": "j3dyALTSl30",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "j3dyALTSl30"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Leg 45",
+     "grupo": "Quadríceps",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:30",
+     "videoPdf": "08HowaUc30I",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "6Y8Anf_x2g8",
+      "3nO3ltpg368",
+      "drfc94g2ga8",
+      "iQBZ3GsqLIs",
+      "08HowaUc30I"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Cadeira Flexora",
+     "grupo": "Isquiotibiais",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "2Oz8Y74OwIU",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "FJb8En3CVNc",
+      "lh4bBYCOPuQ",
+      "y_7hezW5oDE",
+      "2nGzwGHZA04",
+      "QZv26TGLKoE",
+      "cKYfc-eKb8w",
+      "ow4nh-KPE2I",
+      "2Oz8Y74OwIU"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Hack Lombar 45° Unilateral",
+     "grupo": "Glúteos",
+     "seriesRaw": "8-12, 8-12, 8-12",
+     "series": [
+      "8-12",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "Autosugerido",
+     "videoPdf": "d8HjqrMSNBk",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [
+      "Primeira série leve."
+     ],
+     "carga": true,
+     "videos": [
+      "d8HjqrMSNBk"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Cadeira Extensora",
+     "grupo": "Quadríceps",
+     "seriesRaw": "12-15, 8-12, 8-12, MUSCKE ROUND",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12",
+      "MUSCKE ROUND"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "eIAjv9SpDnM",
+     "tecnica": "Muscle round",
+     "tecnicaVideo": "TRMxfGSWM9M",
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "Y9RJ2-taK-o",
+      "KrxdhSEpAIs",
+      "nSpYVz4VI4E",
+      "4pp5WT2g28Y",
+      "eIAjv9SpDnM"
+     ],
+     "origemVideo": "canal",
+     "tecnicaVideos": [
+      "TRMxfGSWM9M"
+     ]
+    },
+    {
+     "nome": "Cadeira Adutora",
+     "grupo": "Adutores",
+     "seriesRaw": "8-12, 8-12, 6-10",
+     "series": [
+      "8-12",
+      "8-12",
+      "6-10"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "wEwG0CnamNI",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "Z6DGWy4riDg",
+      "PEYMrZ7I5ow",
+      "nqvY12H3tO0",
+      "FEQx-0Xtu0U",
+      "wEwG0CnamNI"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Panturrilha Leg Máquina",
+     "grupo": "Panturrilha",
+     "seriesRaw": "12-15, 12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "hHiTzAJT6ds",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "hHiTzAJT6ds"
+     ],
+     "origemVideo": "pdf"
+    }
+   ]
+  },
+  {
+   "letra": "D",
+   "nome": "PUSH B",
+   "nota": [],
+   "exercicios": [
+    {
+     "nome": "Alongamento de Escapuloumerais",
+     "grupo": "Alongamento",
+     "seriesRaw": "45SEG",
+     "series": [],
+     "tempo": "45 s",
+     "descanso": "00:00",
+     "videoPdf": "QGb9r3g2L7o",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "QGb9r3g2L7o"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Alongamento de Peitoral",
+     "grupo": "Alongamento",
+     "seriesRaw": "45SEG",
+     "series": [],
+     "tempo": "45 s",
+     "descanso": "00:00",
+     "videoPdf": "orRc4z3OtKM",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "orRc4z3OtKM"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Mobilidade de Ombros - Fortalecimento de Rotadores Externos",
+     "grupo": "Mobilidade",
+     "seriesRaw": "2X8-10",
+     "series": [
+      "8-10",
+      "8-10"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "MYJyOgQ4bh0",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "MYJyOgQ4bh0"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Abdominal Supra na Polia",
+     "grupo": "Abdome",
+     "seriesRaw": "3X12-15",
+     "series": [
+      "12-15",
+      "12-15",
+      "12-15"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "TMnsR0ygIGg",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "TMnsR0ygIGg"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Voador",
+     "grupo": "Peitoral",
+     "seriesRaw": "16-20, 12-15, 8-12, 6-10",
+     "series": [
+      "16-20",
+      "12-15",
+      "8-12",
+      "6-10"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "XHM1_6q4B8E",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "OJLG83ddldc",
+      "oQmwJ9VFptg",
+      "XHM1_6q4B8E"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Supino Reto com Halteres",
+     "grupo": "Peitoral",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "Autosugerido",
+     "videoPdf": "BnAC5sz_mww",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "BnAC5sz_mww",
+      "xU3VS34rROw"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Cross Over - Crucifixo Declinado Polia",
+     "grupo": "Peitoral",
+     "seriesRaw": "12-15, 12-15, 12-15",
+     "series": [
+      "12-15",
+      "12-15",
+      "12-15"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "NagV5Dq-Arc",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "NagV5Dq-Arc"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Elevação Lateral Articulada / Máquina",
+     "grupo": "Deltoide",
+     "seriesRaw": "12-15, 8-12, 8-12, 3/7",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12",
+      "3/7"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "A8QsL2O5vz4",
+     "tecnica": "Método 3/7",
+     "tecnicaVideo": "-3Fk7Rq4k2E",
+     "notas": [
+      "Tiago, faça no sentido contrário ao que eu explico. Comece com 7 repetições e termine com 3, descansando 5 s entre os blocos."
+     ],
+     "carga": true,
+     "videos": [
+      "A8QsL2O5vz4"
+     ],
+     "origemVideo": "pdf",
+     "tecnicaVideos": [
+      "-3Fk7Rq4k2E"
+     ]
+    },
+    {
+     "nome": "Elevação Lateral Unilateral Polia Média",
+     "grupo": "Deltoide",
+     "seriesRaw": "10-15, 10-15, 10-15",
+     "series": [
+      "10-15",
+      "10-15",
+      "10-15"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "vCbf0gCwpTI",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "aCPtHAyu2fc",
+      "AmCoty9Xn4k",
+      "758N1EVGCPo",
+      "XkgPzHiurfo",
+      "lA2i8zRYfCY",
+      "mMV6WoHiEwk",
+      "K2ZSl33FiaQ",
+      "vCbf0gCwpTI"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Tríceps Testa Máquina",
+     "grupo": "Tríceps",
+     "seriesRaw": "12-15, 8-12, 8-12, MUSCLE ROUND",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12",
+      "MUSCLE ROUND"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "Vh6KAfg3nAY",
+     "tecnica": "Muscle round",
+     "tecnicaVideo": "TRMxfGSWM9M",
+     "notas": [
+      "Tiago, faça as séries normais unilaterais e o Muscle Round bilateral."
+     ],
+     "carga": true,
+     "videos": [
+      "dfdd3SpG-dk",
+      "Vh6KAfg3nAY"
+     ],
+     "origemVideo": "canal",
+     "tecnicaVideos": [
+      "TRMxfGSWM9M"
+     ]
+    },
+    {
+     "nome": "Abdominal Lenhador",
+     "grupo": "Abdome",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "Lp-sM2Xz1L0",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "Lp-sM2Xz1L0"
+     ],
+     "origemVideo": "pdf"
+    }
+   ]
+  },
+  {
+   "letra": "E",
+   "nome": "LEGS & PULL",
+   "nota": [
+    "Tiago, se der tempo, me avise para incluirmos panturrilha nesse treino."
+   ],
+   "exercicios": [
+    {
+     "nome": "Alongamento de Linha Lateral",
+     "grupo": "Alongamento",
+     "seriesRaw": "40SEG",
+     "series": [],
+     "tempo": "40 s",
+     "descanso": "00:00",
+     "videoPdf": "mpzdEam4NBk",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": false,
+     "videos": [
+      "z611NheRRIg",
+      "mpzdEam4NBk"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Dead Bug",
+     "grupo": "Abdome",
+     "seriesRaw": "3X10-12",
+     "series": [
+      "10-12",
+      "10-12",
+      "10-12"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "czsR3s4m-ZA",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "Vq7UN3y7bNI",
+      "czsR3s4m-ZA"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Cadeira Abdutora 30 Graus",
+     "grupo": "Glúteos",
+     "seriesRaw": "16-20, 12-15, 8-12, 6-10",
+     "series": [
+      "16-20",
+      "12-15",
+      "8-12",
+      "6-10"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "CuwNz7Iz2nE",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "CuwNz7Iz2nE"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Mesa Flexora",
+     "grupo": "Isquiotibiais",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "4LXpbozLd2Y",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "HqOcrjbrVnA",
+      "0AnLqesZTO8",
+      "NQS7IIwG0-A",
+      "CY6bHGS1wk0",
+      "AUPkDKSxHP8",
+      "dejGSdzQNCQ",
+      "4LXpbozLd2Y"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Cadeira Extensora",
+     "grupo": "Quadríceps",
+     "seriesRaw": "12-15, 12-15, 8-12, 8-12+REST PAUSE",
+     "series": [
+      "12-15",
+      "12-15",
+      "8-12",
+      "8-12+REST PAUSE"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "eIAjv9SpDnM",
+     "tecnica": "Rest-Pause",
+     "tecnicaVideo": null,
+     "notas": [
+      "Tiago, faça um rest de 20 segundos."
+     ],
+     "carga": true,
+     "videos": [
+      "Y9RJ2-taK-o",
+      "KrxdhSEpAIs",
+      "nSpYVz4VI4E",
+      "4pp5WT2g28Y",
+      "eIAjv9SpDnM"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Mobilidade de Ombros e Alongamento de Dorsais",
+     "grupo": "Mobilidade",
+     "seriesRaw": "2X10",
+     "series": [
+      "10",
+      "10"
+     ],
+     "tempo": null,
+     "descanso": "00:30",
+     "videoPdf": "_Bq39Q4fcQs",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "_Bq39Q4fcQs"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "High Row Unilateral (Supinada)",
+     "grupo": "Dorsal",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "gZQvFXpzsTk",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "gZQvFXpzsTk"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Remada Máquina (Neutra Aberta)",
+     "grupo": "Dorsal",
+     "seriesRaw": "10-12, 8-10, 6-10",
+     "series": [
+      "10-12",
+      "8-10",
+      "6-10"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "iElvWVesDWk",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [
+      "Use a máquina de cabo com a mesma pegada."
+     ],
+     "carga": true,
+     "videos": [
+      "iElvWVesDWk"
+     ],
+     "origemVideo": "pdf"
+    },
+    {
+     "nome": "Remada Articulada Pronada",
+     "grupo": "Dorsal",
+     "seriesRaw": "12-15, 8-12, 8-12",
+     "series": [
+      "12-15",
+      "8-12",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:30",
+     "videoPdf": "z4fMStpuVBg",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [],
+     "carga": true,
+     "videos": [
+      "IOVWRTBwr7Q",
+      "obFUqQi_cpA",
+      "BxZL0aSiXlQ",
+      "NSO5m98g_fs",
+      "z4fMStpuVBg"
+     ],
+     "origemVideo": "canal"
+    },
+    {
+     "nome": "Rosca 70 Graus",
+     "grupo": "Bíceps",
+     "seriesRaw": "12-15, 12-15, 8-12",
+     "series": [
+      "12-15",
+      "12-15",
+      "8-12"
+     ],
+     "tempo": null,
+     "descanso": "01:00",
+     "videoPdf": "p-pYLR6TTws",
+     "tecnica": null,
+     "tecnicaVideo": null,
+     "notas": [
+      "Tiago, na última série, faça alternado após falhar."
+     ],
+     "carga": true,
+     "videos": [
+      "p-pYLR6TTws"
+     ],
+     "origemVideo": "pdf"
+    }
+   ]
+  }
+ ],
+ "observacoesGerais": [
+  "Ajuste o peso para a quantidade de repetições estipulada em cada série.",
+  "É obrigatória a realização dos exercícios de flexibilidade e mobilidade.",
+  "Faça uma série de aquecimento, se necessário, com cerca de 5 a 6 repetições antes da falha. Na penúltima série, chegue bem próximo à falha, com cerca de 1 a 2 repetições, e na última série busque a falha máxima.",
+  "Falha = falha técnica. Perdeu o padrão de movimento, não adianta insistir.",
+  "180 min de aeróbico por semana, entre 130 e 140 bpm (fracione da maneira que for mais conveniente).",
+  "Cadência: 2/0/3/0 (excêntrica controlada, concêntrica mais forte). Evite força elástica na transição."
+ ],
+ "planejamento": "Planejamento para 12 semanas: Tiago, para você manteremos a progressão de carga de acordo com o alcance da faixa de repetições e a melhora do padrão de movimento. Mas relate sempre.",
+ "microciclos": [
+  {
+   "meta": "Calibragem de carga e adaptação ao treino.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 1
+  },
+  {
+   "meta": "Manter a carga e tentar chegar aos limites máximos das faixas de repetições de cada exercício.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 2
+  },
+  {
+   "meta": "Manter carga e repetições; melhorar a técnica do exercício e o controle da carga.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 3
+  },
+  {
+   "meta": "Progredir a carga em 5 a 10% e reduzir 2 a 3 repetições.",
+   "pctMin": 5.0,
+   "pctMax": 10.0,
+   "aviso": null,
+   "n": 4
+  },
+  {
+   "meta": "Manter a carga e tentar chegar aos limites máximos das faixas de repetições de cada exercício.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 5
+  },
+  {
+   "meta": "Manter carga e repetições; melhorar a técnica do exercício e o controle da carga.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": "Envie fotos e relatório ao Gabriel para ajustar a próxima planilha.",
+   "n": 6
+  },
+  {
+   "meta": "Calibragem de carga e adaptação ao treino.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 7
+  },
+  {
+   "meta": "Manter a carga e tentar chegar aos limites máximos das faixas de repetições de cada exercício.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 8
+  },
+  {
+   "meta": "Manter carga e repetições; melhorar a técnica do exercício e o controle da carga.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 9
+  },
+  {
+   "meta": "Progredir a carga em 5 a 10% e reduzir 2 a 3 repetições.",
+   "pctMin": 5.0,
+   "pctMax": 10.0,
+   "aviso": null,
+   "n": 10
+  },
+  {
+   "meta": "Manter a carga e tentar chegar aos limites máximos das faixas de repetições de cada exercício.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": null,
+   "n": 11
+  },
+  {
+   "meta": "Manter carga e repetições; melhorar a técnica do exercício e o controle da carga.",
+   "pctMin": 0.0,
+   "pctMax": 0.0,
+   "aviso": "Envie fotos e relatório ao Gabriel para ajustar a próxima planilha.",
+   "n": 12
+  }
+ ]
+}

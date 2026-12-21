@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "754928322684",
+    "project_id": "myfit-cb1dc",
+    "storage_bucket": "myfit-cb1dc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:754928322684:android:bf69273d666fc6521121f9",
+        "android_client_info": {
+          "package_name": "br.com.tiago.treino"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "754928322684-oq5frpqova7o9lnqn5r8mqkkps3pjf6s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "br.com.tiago.treino",
+            "certificate_hash": "dfddd4cafea1b1f86d249dbfd63e9390839ee3a2"
+          }
+        },
+        {
+          "client_id": "754928322684-n68voqu25ljsnneqg6dg2ectm44448n6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCiGzMqFvOtTJ8SVlch2d4rt-SJhe0aiJY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "754928322684-n68voqu25ljsnneqg6dg2ectm44448n6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
