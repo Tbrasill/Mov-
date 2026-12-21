@@ -121,6 +121,10 @@ fun descansoSegundos(s: String): Int {
     return m.groupValues[1].toInt() * 60 + m.groupValues[2].toInt()
 }
 
+/** Mesmo horário de `base`, no dia informado (mês de 0 a 11). */
+fun noDia(base: Long, ano: Int, mes: Int, dia: Int): Long =
+    java.util.Calendar.getInstance().apply { timeInMillis = base; set(ano, mes, dia) }.timeInMillis
+
 class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
     private val arquivo = File(app.filesDir, "estado.json")
@@ -284,10 +288,25 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     val sugerido: String
         get() = estado.sequencia.getOrNull(estado.proximo % estado.sequencia.size.coerceAtLeast(1)) ?: "A"
 
-    fun iniciar(letra: String) {
+    /** Treino desta letra já finalizado no microciclo atual (o mais recente). */
+    fun feitoNoMicro(letra: String): Sessao? = estado.sessoes.lastOrNull { it.letra == letra && it.microciclo == estado.microciclo }
+
+    /** Corrige o dia de um treino salvo, mantendo os horários. */
+    fun mudarDia(id: Long, ano: Int, mes: Int, dia: Int) {
+        val lista = estado.sessoes.map { s ->
+            if (s.id != id) s else {
+                val novo = noDia(s.inicio, ano, mes, dia)
+                s.copy(inicio = novo, fim = s.fim?.let { it + (novo - s.inicio) })
+            }
+        }
+        salvar(estado.copy(sessoes = lista.sortedBy { it.inicio }))
+    }
+
+    /** `quando` é o dia escolhido para o treino; o id continua sendo o momento real em que foi aberto. */
+    fun iniciar(letra: String, quando: Long = System.currentTimeMillis()) {
         val atual = estado.atual
         if (atual != null && atual.letra == letra) return
-        salvar(estado.copy(atual = Sessao(id = System.currentTimeMillis(), letra = letra, inicio = System.currentTimeMillis(), microciclo = estado.microciclo)))
+        salvar(estado.copy(atual = Sessao(id = System.currentTimeMillis(), letra = letra, inicio = quando, microciclo = estado.microciclo)))
     }
 
     fun descartarAtual() = salvar(estado.copy(atual = null))
@@ -349,13 +368,14 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val usados = (a0.cargas.keys + a0.feitos).map { it.substringBefore("#") }.toSet()
         val padrao = usados.filter { it !in a0.maquinas }.mapNotNull { n -> ultimaMaquina(n)?.let { n to it } }.toMap()
         val a = a0.copy(maquinas = a0.maquinas + padrao)
-        val fim = a.copy(fim = System.currentTimeMillis(), relato = relato.trim())
+        // A duração é o tempo real aberto, contado a partir do dia escolhido.
+        val fim = a.copy(fim = a.inicio + (System.currentTimeMillis() - a.id), relato = relato.trim())
         val seq = estado.sequencia
         val pos = seq.indexOf(a.letra)
         val prox = if (pos >= 0) (pos + 1) % seq.size else estado.proximo
         // Uma volta completa pela sequência fecha o microciclo.
         val fechou = pos >= 0 && pos + 1 >= seq.size
-        salvar(estado.copy(sessoes = estado.sessoes + fim, atual = null, proximo = prox, microciclo = estado.microciclo + if (fechou) 1 else 0))
+        salvar(estado.copy(sessoes = (estado.sessoes + fim).sortedBy { it.inicio }, atual = null, proximo = prox, microciclo = estado.microciclo + if (fechou) 1 else 0))
     }
 
     val totalMicrociclos: Int get() = plano.microciclos.size.coerceAtLeast(1)

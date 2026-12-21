@@ -145,7 +145,7 @@ fun App(vm: TreinoViewModel = viewModel()) {
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         when (val t = tela) {
             Tela.Home -> Home(vm, ::ir)
-            is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }) { vm.iniciar(t.letra); tela = Tela.Sessao(t.letra) }
+            is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }, { ir(Tela.Detalhe(it)) }) { quando -> vm.iniciar(t.letra, quando); tela = Tela.Sessao(t.letra) }
             is Tela.Sessao -> SessaoTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) })
             Tela.Sequencia -> SequenciaTela(vm)
             Tela.Calendario -> CalendarioTela(vm) { tela = Tela.Detalhe(it) }
@@ -238,7 +238,7 @@ private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("MICROCICLO ${e.microciclo.coerceAtMost(vm.totalMicrociclos)} DE ${vm.totalMicrociclos}", color = Lima, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                    Text("${e.sessoes.count { it.microciclo == e.microciclo }}/${e.sequencia.size} treinos", color = Suave, fontSize = 12.sp)
+                    Text("${e.sequencia.count { vm.feitoNoMicro(it) != null }}/${e.sequencia.size} treinos", color = Suave, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
@@ -270,7 +270,7 @@ private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 e.sequencia.forEachIndexed { i, l ->
                     val prox = i == e.proximo && atual == null
-                    val feitoCiclo = i < e.proximo
+                    val feitoCiclo = vm.feitoNoMicro(l) != null
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(vm.treino(l)?.nome?.substringBefore(" ")?.take(5).orEmpty(), color = Suave, fontSize = 11.sp)
                         Spacer(Modifier.height(6.dp))
@@ -469,18 +469,31 @@ private fun PreparoTabela(vm: TreinoViewModel, lista: List<Exercicio>, sessao: S
     }
 }
 
+/** Calendário do Android: devolve o dia escolhido, sem permitir datas futuras. */
+private fun escolherDia(ctx: android.content.Context, base: Long, escolhido: (Int, Int, Int) -> Unit) {
+    val c = Calendar.getInstance().apply { timeInMillis = base }
+    android.app.DatePickerDialog(ctx, { _, a, m, d -> escolhido(a, m, d) }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+        .apply { datePicker.maxDate = System.currentTimeMillis() }
+        .show()
+}
+
+private fun dia(ms: Long) = SimpleDateFormat("dd/MM", PtBr).format(Date(ms))
+
 @Composable
-private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirVideo: (Exercicio, Boolean) -> Unit, evolucao: (String) -> Unit, comecar: () -> Unit) {
+private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirVideo: (Exercicio, Boolean) -> Unit, evolucao: (String) -> Unit, verRegistro: (Long) -> Unit, comecar: (Long) -> Unit) {
     val treino = vm.treino(letra) ?: return
     val cor = corTreino(letra)
     val atual = vm.estado.atual
     var confirmarTroca by remember { mutableStateOf(false) }
+    var escolhendoDia by remember { mutableStateOf(false) }
+    val feito = vm.feitoNoMicro(letra)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var abertoPrep by rememberSaveable { mutableStateOf(false) }
     var abertoTreino by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Topo("Treino $letra", sair) {
-            Box(Modifier.clip(RoundedCornerShape(50)).background(Lima).clickable { if (atual != null && atual.letra != letra) confirmarTroca = true else comecar() }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Text(if (atual?.letra == letra) "Continuar" else "Iniciar treino", color = SobreAcento, fontWeight = FontWeight.Bold)
+            Box(Modifier.clip(RoundedCornerShape(50)).background(Lima).clickable { if (atual?.letra == letra) comecar(atual.inicio) else if (atual != null) confirmarTroca = true else escolhendoDia = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Text(if (atual?.letra == letra) "Continuar" else if (feito != null) "Fazer de novo" else "Iniciar treino", color = SobreAcento, fontWeight = FontWeight.Bold)
             }
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -488,6 +501,17 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
             vm.metaAtual?.let { val abrirOrient = LocalAbrirOrientacoes.current; Text("Microciclo ${vm.estado.microciclo}: ${it.meta} ›", color = Lima, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp).clickable { abrirOrient() }) }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (feito != null && atual?.letra != letra) item {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).clickable { verRegistro(feito.id) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Check, null, tint = Lima)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Feito neste microciclo", fontWeight = FontWeight.SemiBold)
+                        Text("${dia(feito.fim ?: feito.inicio)} · ${feito.feitos.size} séries · ver registro", color = Suave, fontSize = 13.sp)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Suave)
+                }
+            }
             if (treino.nota.isNotEmpty()) item { Text(treino.nota.joinToString(" "), color = Lima, fontSize = 14.sp) }
             val prep = treino.exercicios.filter { it.preparo() }
             val princ = treino.exercicios.filter { !it.preparo() }
@@ -510,8 +534,20 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
         onDismissRequest = { confirmarTroca = false },
         title = { Text("Já há um treino em andamento") },
         text = { Text("O treino ${atual?.letra} está aberto, com as cargas lançadas até agora. Iniciar o treino $letra descarta o treino ${atual?.letra} em andamento.") },
-        confirmButton = { TextButton(onClick = { confirmarTroca = false; comecar() }) { Text("Iniciar $letra") } },
+        confirmButton = { TextButton(onClick = { confirmarTroca = false; escolhendoDia = true }) { Text("Iniciar $letra") } },
         dismissButton = { TextButton(onClick = { confirmarTroca = false }) { Text("Cancelar") } },
+    )
+    if (escolhendoDia) AlertDialog(
+        onDismissRequest = { escolhendoDia = false },
+        title = { Text("Que dia é este treino?") },
+        text = { Text("O treino $letra fica registrado no calendário no dia escolhido.") },
+        confirmButton = { TextButton(onClick = { escolhendoDia = false; comecar(System.currentTimeMillis()) }) { Text("Hoje, ${dia(System.currentTimeMillis())}") } },
+        dismissButton = {
+            TextButton(onClick = {
+                escolhendoDia = false
+                escolherDia(ctx, System.currentTimeMillis()) { a, m, d -> comecar(noDia(System.currentTimeMillis(), a, m, d)) }
+            }) { Text("Outro dia") }
+        },
     )
 }
 
@@ -850,11 +886,20 @@ private fun DetalheTela(vm: TreinoViewModel, id: Long, voltar: () -> Unit) {
     val t = s?.let { vm.treino(it.letra) }
     var apagar by remember { mutableStateOf(false) }
     var editarMaquina by remember { mutableStateOf<Exercicio?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxSize()) {
         Topo(if (s != null) "Treino ${s.letra} · ${dataCurta(s.inicio)}" else "Treino", voltar) {
             if (s != null) IconButton(onClick = { apagar = true }) { Icon(Icons.Default.Delete, "Apagar") }
         }
         if (s != null && t != null) LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cartao).clickable { escolherDia(ctx, s.inicio) { a, m, d -> vm.mudarDia(s.id, a, m, d) } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CalendarMonth, null, tint = Lima)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Dia do treino: ${dia(s.inicio)}", modifier = Modifier.weight(1f))
+                    Text("alterar", color = Suave, fontSize = 13.sp)
+                }
+            }
             items(t.exercicios.filter { ex -> ex.series.indices.any { s.cargas[chave(ex, it)]?.isNotBlank() == true } }) { ex ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cartao).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Miniatura(ex.videos.firstOrNull(), 52)
