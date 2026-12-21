@@ -625,21 +625,17 @@ private fun CartaoExercicio(
                         val reps = sessao?.reps?.get(k)
                         Box(
                             Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp)).background(if (feito) cor else Cartao2)
-                                .clickable(enabled = sessao != null) { vm.alternarFeito(k); if (!feito) aoFeito() },
+                                .clickable(enabled = sessao != null) { editandoReps = i },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (feito) Icon(Icons.Default.Check, null, tint = sobre(cor))
-                            else Text("%02d".format(i + 1), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Suave)
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (feito) Icon(Icons.Default.Check, null, tint = sobre(cor), modifier = Modifier.size(if (reps != null) 20.dp else 24.dp))
+                                else Text("%02d".format(i + 1), fontWeight = FontWeight.Bold, fontSize = if (reps != null) 16.sp else 18.sp, color = Suave)
+                                if (reps != null) Text("$reps reps", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (feito) sobre(cor) else Texto)
+                            }
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(faixa, color = Suave, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 13.sp, modifier = Modifier.height(28.dp))
-                        if (sessao != null) Box(
-                            Modifier.padding(top = 2.dp).fillMaxWidth().height(28.dp).clip(RoundedCornerShape(10.dp))
-                                .background(if (reps != null) cor.copy(alpha = 0.15f) else Cartao2.copy(alpha = 0.6f)).clickable { editandoReps = i },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(if (reps != null) "fez $reps" else "+ reps", fontSize = 12.sp, fontWeight = if (reps != null) FontWeight.Bold else FontWeight.Normal, color = if (reps != null) Texto else Suave)
-                        }
                         if (ex.carga && sessao == null) {
                             vm.ultimaCarga(ex, i)?.let { Text("última: ${kgBr(it)} kg", color = Suave, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
                         } else if (ex.carga && sessao != null) {
@@ -668,9 +664,10 @@ private fun CartaoExercicio(
     }
     editandoReps?.let { n ->
         val k = chave(ex, n)
+        val feitoAgora = sessao?.feitos?.contains(k) == true
         var texto by remember(n) { mutableStateOf(sessao?.reps?.get(k).orEmpty()) }
         val foco = remember { androidx.compose.ui.focus.FocusRequester() }
-        fun salvar() { vm.setReps(k, texto); editandoReps = null }
+        fun salvar() { vm.registrarSerie(k, texto); editandoReps = null }
         LaunchedEffect(n) { foco.requestFocus() }
         AlertDialog(
             onDismissRequest = { editandoReps = null },
@@ -688,10 +685,10 @@ private fun CartaoExercicio(
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { salvar() }) { Text("Salvar") } },
+            confirmButton = { TextButton(onClick = { salvar() }) { Text(if (feitoAgora) "Salvar" else "Concluir série") } },
             dismissButton = {
                 Row {
-                    if (sessao?.reps?.containsKey(k) == true) TextButton(onClick = { vm.setReps(k, ""); editandoReps = null }) { Text("Limpar") }
+                    if (feitoAgora) TextButton(onClick = { vm.desmarcarSerie(k); editandoReps = null }) { Text("Desmarcar") }
                     TextButton(onClick = { editandoReps = null }) { Text("Cancelar") }
                 }
             },
@@ -1019,7 +1016,7 @@ private fun InfoTela(vm: TreinoViewModel) {
                         "Quando aumento a carga?" to "Só nos microciclos de progressão (${lista(mcAumento)}): aumente de 5 a 10% e reduza 2 a 3 repetições. O app sugere o valor em cada série.",
                         "E se eu não aguentar a carga sugerida?" to "Mantenha a anterior. A sugestão é um guia: você escolhe o peso que consegue ou que a máquina permite.",
                         "E quando só mantenho?" to "Mantenha a carga e busque o limite máximo da faixa de repetições ou melhore a técnica.",
-                        "Como registro as repetições?" to "Toque no número da série para marcar como feita. Para anotar as repetições, toque em \"+ reps\" logo abaixo da faixa do plano (por exemplo 6-10) e digite quantas fez. É opcional e não altera a faixa do plano.",
+                        "Como registro as repetições?" to "Toque no número da série (01, 02…), digite quantas repetições fez e toque em Concluir série. Pode ficar em branco: a série é marcada como feita do mesmo jeito. O número pode ser maior ou menor que a faixa do plano.",
                         "Como uso o timer?" to "Toque no botão do relógio, no canto da tela do treino: escolha um tempo pronto, digite outro ou ligue o cronômetro, que conta para cima. Também dá para tocar no tempo do exercício (⏱ 01:00) para iniciar o timer com o descanso do plano. Dá para pausar ou somar 30 segundos.",
                         "O que é falha?" to "Falha técnica: perdeu o padrão de movimento, não insista.",
                         "Quando envio fotos?" to "Ao fim dos microciclos ${lista(mcFotos)}, com o relatório para o Gabriel.",
