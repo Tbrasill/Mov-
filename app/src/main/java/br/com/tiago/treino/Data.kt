@@ -92,6 +92,10 @@ data class Sessao(
     val reps: Map<String, String> = emptyMap(),
 )
 
+/** Cardio em minutos: avulso num dia ou ligado a um treino (`sessaoId`). Não conta série nem mexe na sequência. */
+@Serializable
+data class Cardio(val id: Long, val quando: Long, val minutos: Int, val sessaoId: Long? = null)
+
 @Serializable
 data class Estado(
     val sequencia: List<String> = listOf("A", "B", "C", "D", "E"),
@@ -103,6 +107,9 @@ data class Estado(
     val atualizadoEm: Long = 0,
     /** Treinos apagados que ainda precisam ser apagados no Firebase. */
     val apagadas: List<Long> = emptyList(),
+    val cardios: List<Cardio> = emptyList(),
+    /** Ids de cardios excluídos, para não voltarem na sincronização. */
+    val cardiosApagados: List<Long> = emptyList(),
 )
 
 fun norm(s: String): String =
@@ -224,7 +231,11 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val locais = estado.sessoes.associateBy { it.id }
         val apagadas = estado.apagadas.toSet()
         val uniao = (locais.values + remotas.filter { it.id !in locais && it.id !in apagadas }).sortedBy { it.inicio }
-        var novo = estado.copy(sessoes = uniao)
+        // Cardios: união por id (nunca fica só com um lado), menos os excluídos.
+        val cardiosFora = (estado.cardiosApagados + ((doc.get("cardiosApagados") as? List<*>)?.mapNotNull { (it as? Number)?.toLong() } ?: emptyList())).toSet()
+        val remotos = (doc.get("cardios") as? List<*>)?.mapNotNull { mapaParaCardio(it as? Map<*, *>) } ?: emptyList()
+        val cardios = (estado.cardios + remotos.filter { r -> estado.cardios.none { it.id == r.id } }).filter { it.id !in cardiosFora }.sortedBy { it.quando }
+        var novo = estado.copy(sessoes = uniao, cardios = cardios, cardiosApagados = cardiosFora.toList())
         if (doc.exists()) {
             doc.getString("planoId")?.let { planoIdAtual = it }
             val remAt = doc.getLong("atualizadoEm") ?: 0
@@ -254,6 +265,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val campos = mapOf(
             "nome" to Perfil.nome(getApplication(), user.displayName), "email" to user.email, "sequencia" to e.sequencia,
             "proximo" to e.proximo.toLong(), "microciclo" to e.microciclo.toLong(), "atualizadoEm" to e.atualizadoEm, "atual" to e.atual?.paraMapa(),
+            "cardios" to e.cardios.map { it.paraMapa() }, "cardiosApagados" to e.cardiosApagados,
         )
         val h = campos.toString().hashCode()
         if (h != hashUsuario) {
@@ -299,17 +311,28 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
                 s.copy(inicio = novo, fim = s.fim?.let { it + (novo - s.inicio) })
             }
         }
-        salvar(estado.copy(sessoes = lista.sortedBy { it.inicio }))
+        val cardios = estado.cardios.map { if (it.sessaoId == id) it.copy(quando = noDia(it.quando, ano, mes, dia)) else it }
+        salvar(estado.copy(sessoes = lista.sortedBy { it.inicio }, cardios = cardios))
     }
 
     /** `quando` é o dia escolhido para o treino; o id continua sendo o momento real em que foi aberto. */
     fun iniciar(letra: String, quando: Long = System.currentTimeMillis()) {
         val atual = estado.atual
         if (atual != null && atual.letra == letra) return
-        salvar(estado.copy(atual = Sessao(id = System.currentTimeMillis(), letra = letra, inicio = quando, microciclo = estado.microciclo)))
+        salvar(estado.copy(atual = Sessao(id = System.currentTimeMillis(), letra = letra, inicio = quando, microciclo = estado.microciclo), cardios = soltarCardios(atual?.id)))
     }
 
-    fun descartarAtual() = salvar(estado.copy(atual = null))
+    fun descartarAtual() = salvar(estado.copy(atual = null, cardios = soltarCardios(estado.atual?.id)))
+
+    /** O cardio de um treino descartado ou apagado continua registrado, como avulso. */
+    private fun soltarCardios(sessao: Long?) = estado.cardios.map { if (sessao != null && it.sessaoId == sessao) it.copy(sessaoId = null) else it }
+
+    fun novoCardio(quando: Long, minutos: Int, sessaoId: Long? = null) =
+        salvar(estado.copy(cardios = estado.cardios + Cardio(System.currentTimeMillis(), quando, minutos, sessaoId)))
+
+    fun mudarCardio(id: Long, minutos: Int) = salvar(estado.copy(cardios = estado.cardios.map { if (it.id == id) it.copy(minutos = minutos) else it }))
+
+    fun apagarCardio(id: Long) = salvar(estado.copy(cardios = estado.cardios.filterNot { it.id == id }, cardiosApagados = estado.cardiosApagados + id))
 
     fun setCarga(chave: String, valor: String) {
         val a = estado.atual ?: return
@@ -370,13 +393,13 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val a = a0.copy(maquinas = a0.maquinas + padrao)
         // A duração é o tempo real aberto, contado a partir do dia escolhido.
         val fim = a.copy(fim = a.inicio + (System.currentTimeMillis() - a.id), relato = relato.trim())
+        // O aluno escolhe o treino que quiser: o microciclo só fecha quando todos da sequência foram feitos,
+        // e um treino pulado continua sendo o sugerido.
         val seq = estado.sequencia
-        val pos = seq.indexOf(a.letra)
-        // Refazer um treino já feito no microciclo (fora da vez) não mexe na sequência.
-        val repetido = a.letra != sugerido && feitoNoMicro(a.letra) != null
-        val prox = if (pos >= 0 && !repetido) (pos + 1) % seq.size else estado.proximo
-        // Uma volta completa pela sequência fecha o microciclo.
-        val fechou = !repetido && pos >= 0 && pos + 1 >= seq.size
+        val feitas = estado.sessoes.filter { it.microciclo == estado.microciclo }.map { it.letra }.toSet() + a.letra
+        val fechou = seq.all { it in feitas }
+        val atualIdx = estado.proximo.coerceIn(0, (seq.size - 1).coerceAtLeast(0))
+        val prox = if (fechou) 0 else seq.indices.map { (atualIdx + it) % seq.size }.first { seq[it] !in feitas }
         salvar(estado.copy(sessoes = (estado.sessoes + fim).sortedBy { it.inicio }, atual = null, proximo = prox, microciclo = estado.microciclo + if (fechou) 1 else 0))
     }
 
@@ -418,7 +441,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         if (p >= 0) salvar(estado.copy(proximo = p))
     }
 
-    fun apagarSessao(id: Long) = salvar(estado.copy(sessoes = estado.sessoes.filterNot { it.id == id }, apagadas = estado.apagadas + id))
+    fun apagarSessao(id: Long) = salvar(estado.copy(sessoes = estado.sessoes.filterNot { it.id == id }, apagadas = estado.apagadas + id, cardios = soltarCardios(id)))
 
     /** Carga da última vez: sessões do app primeiro; depois os treinos antigos. */
     fun ultimaCarga(ex: Exercicio, i: Int): String? {

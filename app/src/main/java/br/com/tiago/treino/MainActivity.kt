@@ -371,7 +371,8 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
                     }
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            item { CardioCartao(vm, vm.estado.cardios.filter { it.sessaoId == sessao.id }, sessao.inicio, sessao.id) }
+            item { Spacer(Modifier.height(80.dp)) }
         }
         CronometroBarra()
     }
@@ -732,6 +733,60 @@ private fun CartaoExercicio(
     }
 }
 
+/** Cartão de cardio: lista os lançamentos (tocar edita) e permite registrar mais. `quando` nulo = só leitura de novos. */
+@Composable
+private fun CardioCartao(vm: TreinoViewModel, lista: List<Cardio>, quando: Long?, sessaoId: Long? = null) {
+    var editando by remember { mutableStateOf<Cardio?>(null) }
+    var novo by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Cardio", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        lista.forEach { c ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Cartao2).clickable { editando = c }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Timer, null, tint = Ciano, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("${c.minutos} min", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text("alterar", color = Suave, fontSize = 13.sp)
+            }
+        }
+        if (quando != null) Text("+ Registrar cardio", color = Lima, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).clickable { novo = true }.padding(vertical = 8.dp))
+    }
+    if (novo || editando != null) {
+        val c = editando
+        fun fechar() { novo = false; editando = null }
+        var texto by remember(c?.id) { mutableStateOf(c?.minutos?.toString().orEmpty()) }
+        val minutos = texto.toIntOrNull() ?: 0
+        AlertDialog(
+            onDismissRequest = { fechar() },
+            title = { Text("Cardio") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = texto, onValueChange = { texto = it.filter { d -> d.isDigit() }.take(3) }, singleLine = true,
+                        label = { Text("Quantos minutos?") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(10, 20, 30, 45).forEach { m ->
+                            Text("$m", modifier = Modifier.clip(RoundedCornerShape(50)).background(Cartao2).clickable { texto = "$m" }.padding(horizontal = 16.dp, vertical = 10.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = minutos > 0, onClick = {
+                    if (c != null) vm.mudarCardio(c.id, minutos) else if (quando != null) vm.novoCardio(quando, minutos, sessaoId)
+                    fechar()
+                }) { Text("Salvar") }
+            },
+            dismissButton = {
+                Row {
+                    if (c != null) TextButton(onClick = { vm.apagarCardio(c.id); fechar() }) { Text("Excluir") }
+                    TextButton(onClick = { fechar() }) { Text("Cancelar") }
+                }
+            },
+        )
+    }
+}
+
 @Composable
 private fun SequenciaTela(vm: TreinoViewModel) {
     val e = vm.estado
@@ -802,7 +857,10 @@ private fun CalendarioTela(vm: TreinoViewModel, abrir: (Long) -> Unit) {
                                             .then(if (k == selecionado) Modifier.border(2.dp, Texto, RoundedCornerShape(12.dp)) else if (eHoje) Modifier.border(1.dp, Suave, RoundedCornerShape(12.dp)) else Modifier)
                                             .clickable { selecionado = k },
                                         contentAlignment = Alignment.Center,
-                                    ) { Text("$d", color = if (corDia != null) sobre(corDia) else Texto, fontSize = 14.sp, fontWeight = if (corDia != null || eHoje) FontWeight.Bold else FontWeight.Normal) }
+                                    ) {
+                                        Text("$d", color = if (corDia != null) sobre(corDia) else Texto, fontSize = 14.sp, fontWeight = if (corDia != null || eHoje) FontWeight.Bold else FontWeight.Normal)
+                                        if (vm.estado.cardios.any { diaChave(it.quando) == k }) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(6.dp).clip(CircleShape).background(if (corDia != null) Color.White else Ciano))
+                                    }
                                 }
                             }
                         }
@@ -823,10 +881,13 @@ private fun CalendarioTela(vm: TreinoViewModel, abrir: (Long) -> Unit) {
             val doDia = porDia[selecionado].orEmpty()
             val partes = selecionado.split("-")
             val dataTxt = if (partes.size == 3) "${partes[2]}/${partes[1]}" else selecionado
+            val cardiosDia = vm.estado.cardios.filter { diaChave(it.quando) == selecionado }
+            val quandoCardio = if (partes.size == 3 && selecionado <= diaChave(System.currentTimeMillis())) noDia(System.currentTimeMillis(), partes[0].toInt(), partes[1].toInt() - 1, partes[2].toInt()) else null
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (doDia.isEmpty()) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp)) {
                     Column {
-                        Text("Sem treino", fontWeight = FontWeight.SemiBold, color = Suave)
+                        Text(if (cardiosDia.isEmpty()) "Sem treino" else "Só cardio", fontWeight = FontWeight.SemiBold, color = Suave)
                         Text(dataTxt, color = Suave, fontSize = 13.sp)
                     }
                 }
@@ -844,6 +905,8 @@ private fun CalendarioTela(vm: TreinoViewModel, abrir: (Long) -> Unit) {
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = Suave)
                     }
                 }
+            }
+            if (quandoCardio != null || cardiosDia.isNotEmpty()) CardioCartao(vm, cardiosDia, quandoCardio)
             }
         }
         item {
@@ -900,6 +963,7 @@ private fun DetalheTela(vm: TreinoViewModel, id: Long, voltar: () -> Unit) {
                     Text("alterar", color = Suave, fontSize = 13.sp)
                 }
             }
+            item { CardioCartao(vm, vm.estado.cardios.filter { it.sessaoId == s.id }, s.inicio, s.id) }
             items(t.exercicios.filter { ex -> ex.series.indices.any { s.cargas[chave(ex, it)]?.isNotBlank() == true } }) { ex ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cartao).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Miniatura(ex.videos.firstOrNull(), 52)
@@ -1061,6 +1125,7 @@ private fun InfoTela(vm: TreinoViewModel) {
                         "Quando aumento a carga?" to "Só nos microciclos de progressão (${lista(mcAumento)}): aumente de 5 a 10% e reduza 2 a 3 repetições. O app sugere o valor em cada série.",
                         "E se eu não aguentar a carga sugerida?" to "Mantenha a anterior. A sugestão é um guia: você escolhe o peso que consegue ou que a máquina permite.",
                         "E quando só mantenho?" to "Mantenha a carga e busque o limite máximo da faixa de repetições ou melhore a técnica.",
+                        "Como registro o cardio?" to "No fim do treino, no cartão Cardio, toque em Registrar cardio e informe os minutos. Fora do treino, abra o Calendário, escolha o dia e registre ali. O cardio não muda a sequência dos treinos.",
                         "Como registro as repetições?" to "Toque no número da série (01, 02…), digite quantas repetições fez e toque em Concluir série. Pode ficar em branco: a série é marcada como feita do mesmo jeito. O número pode ser maior ou menor que a faixa do plano.",
                         "Como uso o timer?" to "Toque no botão do relógio, no canto da tela do treino: escolha um tempo pronto, digite outro ou ligue o cronômetro, que conta para cima. Também dá para tocar no tempo do exercício (⏱ 01:00) para iniciar o timer com o descanso do plano. Dá para pausar ou somar 30 segundos.",
                         "O que é falha?" to "Falha técnica: perdeu o padrão de movimento, não insista.",
