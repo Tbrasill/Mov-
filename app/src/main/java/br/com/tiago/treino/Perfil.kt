@@ -103,6 +103,9 @@ fun PerfilTela(voltar: () -> Unit) {
             Column {
                 Text("Conta Google", color = Suave, fontSize = 12.sp)
                 Text(u?.email ?: "—")
+                Spacer(Modifier.height(8.dp))
+                Text("Backup", color = Suave, fontSize = 12.sp)
+                Text(SyncStatus.texto, fontSize = 14.sp)
             }
         }
         Spacer(Modifier.height(16.dp))

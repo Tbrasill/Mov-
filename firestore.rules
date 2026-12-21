@@ -15,8 +15,12 @@ service cloud.firestore {
     }
 
     // Perfil e sessões do próprio usuário.
+    // O papel não pode ser alterado pelo próprio usuário (só o admin muda).
     match /usuarios/{uid} {
-      allow read, write: if dono(uid) || admin();
+      allow read: if dono(uid) || admin();
+      allow create: if admin() || (dono(uid) && request.resource.data.papel == 'aluno');
+      allow update: if admin() || (dono(uid) && request.resource.data.papel == resource.data.papel);
+      allow delete: if admin();
       match /{sub=**} {
         allow read, write: if dono(uid) || admin();
       }

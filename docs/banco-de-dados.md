@@ -1,7 +1,7 @@
 # Movê · Banco de dados e papéis
 
 Registro das decisões do back do aplicativo. Banco: Firestore `geral` (projeto Firebase `myfit-cb1dc`, região `southamerica-east1`).
-Situação em 21/12/2026: **fase 1 concluída** (bancos e plano carregados no Firestore por `tools/seed_firestore.py`, regras da seção 5 publicadas). O app **ainda não usa o banco**: o plano vem de `app/src/main/assets/plano.json` e o estado fica só no celular (`estado.json`). As fases 2 a 5 estão pendentes.
+Situação em 21/12/2026: **fases 1 e 2 concluídas**. Fase 1: bancos e plano carregados por `tools/seed_firestore.py`, regras publicadas. Fase 2: o app espelha o estado e as sessões em `usuarios/{uid}` (arquivo local `estado.json` continua sendo a fonte; sincronização em segundo plano, com fila offline do SDK; arquivo `Sync.kt` e bloco de backup em `Data.kt`). O plano ainda vem de `app/src/main/assets/plano.json`. Fases 3 a 5 pendentes.
 
 ## 1. Papéis
 
