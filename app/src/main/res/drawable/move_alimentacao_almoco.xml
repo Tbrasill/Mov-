@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <group android:translateX="11.65" android:translateY="1.7" android:rotation="0" android:scaleX="0.61" android:scaleY="0.61">
+    <path android:strokeColor="#75081B" android:strokeWidth="2.6666666666666665" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 3.7 7 a 3.3 3.3 0 1 0 6.6 0 a 3.3 3.3 0 1 0 -6.6 0 Z"/>
+    <path android:strokeColor="#75081B" android:strokeWidth="2.6666666666666665" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7 0 V1.4 M7 12.6 V14 M0 7 H1.4 M12.6 7 H14 M2 2 L3 3 M11 11 L12 12 M2 12 L3 11 M11 3 L12 2"/>
+    </group>
+    <path android:strokeColor="#75081B" android:strokeWidth="2.15" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 6.5 21.3 a 9.5 9.5 0 1 0 19 0 a 9.5 9.5 0 1 0 -19 0 Z"/>
+    <path android:strokeColor="#75081B" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M16 11.8 V23.4 M7 23.4 H25"/>
+    <path android:strokeColor="#75081B" android:strokeWidth="1.45" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M9.4 19.6 Q9.2 16.6 13.5 15.5 Q13.4 19.8 9.4 19.6 Z M18.2 19.8 Q16.9 18.8 19 17.1 Q20.2 14.8 22.5 16 Q23.9 17.5 21.9 19.1 L20.3 19.4 L19.2 20.5 Z"/>
+    <path android:fillColor="#75081B" android:pathData="M 12.150 26 a 1.05 1.05 0 1 0 2.1 0 a 1.05 1.05 0 1 0 -2.1 0 Z"/>
+    <path android:fillColor="#75081B" android:pathData="M 15.150 27.7 a 1.05 1.05 0 1 0 2.1 0 a 1.05 1.05 0 1 0 -2.1 0 Z"/>
+    <path android:fillColor="#75081B" android:pathData="M 18.25 26 a 1.05 1.05 0 1 0 2.1 0 a 1.05 1.05 0 1 0 -2.1 0 Z"/>
+</vector>
