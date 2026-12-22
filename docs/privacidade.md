@@ -35,18 +35,19 @@ Os caminhos Kotlin abaixo são relativos a `app/src/main/java/br/com/tiago/trein
 |---|---|---|
 | Identificação e acesso | Conta Google, e-mail, UID e nome via Firebase Auth. Nome e foto personalizados no dispositivo | Login.kt e Perfil.kt. Conferir descarte das preferências e de perfil.jpg ao remover uma conta |
 | Plano e continuidade do treino | Plano em cache, histórico, cardio, motivos e estado local. Nome, e-mail, progresso e sessões sincronizados em usuarios/{uid} e sua subcoleção sessoes | Data.kt e Sync.kt. Avaliar necessidade de cada campo e informações de saúde em relatos livres |
-| Controle de acesso | Regras locais permitem leitura de perfil e sessões pelo titular habilitado e pelo administrador | firestore.rules. Conferir regras implantadas, necessidade do acesso administrativo e segregação por conta |
-| Desbloqueio no dispositivo | Bloqueio.kt em desenvolvimento usa BiometricPrompt e recebe resultado de autenticação | Conferir comportamento ao retomar e trocar de conta. O callback observado não demonstra coleta de um molde biométrico pelo Movê |
+| Controle de acesso | Leitura de perfil e sessões pelo titular habilitado. Acesso privilegiado de servidor depende de IAM | firestore.rules. Conferir regras implantadas, necessidade do acesso administrativo e segregação por conta |
+| Desbloqueio no dispositivo | Bloqueio.kt usa BiometricPrompt e recebe resultado de autenticação | Conferir comportamento ao retomar e trocar de conta. O callback observado não demonstra coleta de um molde biométrico pelo Movê |
 
 ## Riscos e decisões em aberto
 
 | Prioridade inicial | Evidência e risco ao titular | Melhoria e verificação |
 |---|---|---|
-| Alta antes de habilitar outras contas | Data.kt e Perfil.kt usam estado.json, plano_remoto.json, perfil.jpg e preferências sem UID no nome. A restrição atual de login reduz a probabilidade. Uma troca futura pode expor treino ou foto de outra pessoa | Engenharia deve isolar os dados por conta ou garantir limpeza segura. Testar A → saída → B, offline, reinício e sincronização com dados fictícios. Confirmar ausência de exibição e envio cruzados |
-| Média | AndroidManifest.xml permite backup. O conjunto efetivamente copiado e restaurado depende das regras e do dispositivo. Uma restauração pode reintroduzir dados antigos | Engenharia deve verificar inclusões e exclusões, minimizar cópias e testar restauração e transferência entre aparelhos antes de decidir a configuração |
-| Média, reavaliar se houver dados de saúde | Data.kt envia nome, e-mail, motivos e histórico. A leitura administrativa amplia a exposição potencial. Há exclusão de sessões, mas falta evidência do ciclo completo de descarte | Produto e engenharia devem justificar campos e acessos, definir prazos e testar exclusão, reconexão e restauração sem reaparecimento indevido |
+| Alta antes de ampliar a distribuição | APK pessoal inclui plano e histórico em assets. A leitura do canal atual exige vínculo com o plano pessoal | Remover dados pessoais do pacote e validar um canal separado antes de incluir terceiros |
+| Média | Estado, plano, nome e foto passam para noBackupFilesDir por UID. Arquivos em conflito ou ilegíveis podem ser preservados no aparelho | Testes cobrem isolamento e preservação. Validar restauração em aparelho e definir descarte após recuperação. A saída da conta mantém dados para retomada |
+| Média | Backup automático desabilitado, com exclusões de transferência. A sincronização continua enviando dados de treino ao Firestore | Verificar comportamento em aparelhos de fabricantes distintos, minimizar campos e definir prazos de retenção e exclusão |
+| Média | Vínculos e eventos de auditoria usam identificadores relacionáveis. APKs antigos ficam disponíveis à operação por IAM | Limitar IAM, revisar retenção por release e excluir resíduos de envio somente após comprovar que não servem à recuperação |
 
-O risco residual dos três cenários depende dos testes indicados. Nenhuma exposição real foi comprovada nesta revisão.
+A versão pessoal usa o certificado histórico. Em distribuição futura, retirar os dados embarcados, separar o canal de assinatura, revisar SDKs e declarações das lojas e validar exclusão, revogação e acesso offline. A revogação remota não garante a remoção de cópias locais.
 
 ## Decisões documentais
 
@@ -55,6 +56,8 @@ Antes de ampliar o uso, esclarecer se o tratamento é exclusivamente particular 
 Referências para análise de aplicabilidade, dados sensíveis, princípios, direitos, registros, segurança e impacto. [Lei 13.709/2018, arts. 4º a 7º, 9º, 11, 15 a 18, 33, 37, 38 e 46](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm) · [Orientações da ANPD sobre RIPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/relatorio-de-impacto-a-protecao-de-dados-pessoais-ripd)
 
 ## Histórico
+
+- 0.5.0 — Revisão de migração por UID, backup, isolamento das sessões, distribuição interna e auditoria de vínculos. Referência na mensagem 05, seções 5, 10, 12 e 13.
 
 - 21/12/2026 — Incorporação da conversa ao plano e aos dois perfis da Íris. A revisão passa a distinguir correções atuais de recomendações para uma eventual expansão. A mudança trata da documentação e das instruções de revisão.
 

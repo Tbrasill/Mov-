@@ -1,20 +1,20 @@
 rules_version = '2';
-// Movê · regras do Firestore `geral` (ver docs/banco-de-dados.md, seção 5).
-// Só entra quem o admin cadastrou em usuarios/{uid}: ter conta no Firebase Auth não basta.
+// Movê · banco geral. Provisionamento e revogação são operações administrativas
+// de servidor. O cliente nunca concede a si mesmo um papel ou vínculo.
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function logado() {
-      return request.auth != null && request.auth.token.email_verified == true;
-    }
-    function admin() {
-      return logado() && request.auth.token.email == 'tiagobrasilll@gmail.com';
-    }
     function perfil() {
       return /databases/$(database)/documents/usuarios/$(request.auth.uid);
     }
     function membro() {
-      return admin() || (logado() && exists(perfil()));
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(perfil())
+        && get(perfil()).data.get('ativo', true) == true
+        && get(perfil()).data.papel in ['aluno', 'treinador', 'admin'];
+    }
+    function admin() {
+      return membro() && request.auth.token.get('admin', false) == true;
     }
     function treinador() {
       return membro() && get(perfil()).data.papel == 'treinador';
@@ -22,34 +22,63 @@ service cloud.firestore {
     function dono(uid) {
       return membro() && request.auth.uid == uid;
     }
-
-    // Perfil: só o admin cadastra e apaga. O dono não muda papel, treinador nem plano.
+    function sessaoValida(s) {
+      return s is map
+        && s.keys().hasOnly(['id', 'letra', 'inicio', 'fim', 'cargas', 'feitos',
+                             'microciclo', 'relato', 'maquinas', 'reps'])
+        && s.id is int && s.id > 0 && s.letra is string
+        && s.inicio is int && (s.fim == null || s.fim is int)
+        && s.cargas is map && s.feitos is list && s.microciclo is int
+        && s.relato is string && s.maquinas is map && s.reps is map;
+    }
+    function sincronizacaoValida(d) {
+      return d.diff(resource.data).affectedKeys().hasOnly([
+          'nome', 'email', 'sequencia', 'proximo', 'microciclo', 'atualizadoEm',
+          'atual', 'cardios', 'cardiosApagados', 'motivos'])
+        && d.nome is string && d.email == request.auth.token.email
+        && d.sequencia is list && d.sequencia.size() > 0
+        && d.proximo is int && d.proximo >= 0
+        && d.microciclo is int && d.microciclo > 0 && d.atualizadoEm is int
+        && (d.atual == null || sessaoValida(d.atual))
+        && d.cardios is list && d.cardiosApagados is list && d.motivos is map;
+    }
     match /usuarios/{uid} {
-      allow read: if dono(uid) || admin();
-      allow create, delete: if admin();
-      allow update: if admin() || (dono(uid)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['papel', 'treinadorId', 'planoId']));
+      allow get: if dono(uid);
+      allow update: if dono(uid) && sincronizacaoValida(request.resource.data);
       match /sessoes/{id} {
-        allow read, write: if dono(uid) || admin();
+        allow read, delete: if dono(uid);
+        allow create, update: if dono(uid) && sessaoValida(request.resource.data)
+          && string(request.resource.data.id) == id;
       }
     }
 
-    // Atualização do app: membros leem; quem grava é tools/publicar.py (acesso de dono, fora das regras).
-    match /app/{id} {
-      allow read: if membro();
-      allow write: if false;
+    // O vínculo informa quem participa. Não concede acesso ao histórico.
+    match /vinculos/{id} {
+      allow get: if membro() && resource.data.ativo == true
+        && (resource.data.alunoUid == request.auth.uid
+          || (treinador() && resource.data.treinadorUid == request.auth.uid));
+    }
+
+    match /app/versao {
+      function canalPessoal() {
+        return membro() &&
+          get(/databases/$(database)/documents/planos/treino-12-tiago).data.alunoId == request.auth.uid;
+      }
+      allow get: if canalPessoal();
       match /partes/{parte} {
-        allow read: if membro();
-        allow write: if false;
+        allow get: if canalPessoal() && parte.matches(
+          '^' + string(get(/databases/$(database)/documents/app/versao).data.versionCode) + '-[0-9]+$');
       }
     }
-
-    // Bancos globais: qualquer membro lê; só o admin escreve.
+    function videoVisivel() {
+      return membro() && (resource.data.visibilidade == 'plataforma'
+        || resource.data.get('donoId', '') == request.auth.uid || admin());
+    }
     match /exercicios/{id} {
       allow read: if membro();
       allow write: if admin();
       match /videos/{v} {
-        allow read: if membro() && (resource.data.visibilidade == 'plataforma' || resource.data.donoId == request.auth.uid || admin());
+        allow read: if videoVisivel();
         allow write: if admin();
       }
     }
@@ -57,7 +86,7 @@ service cloud.firestore {
       allow read: if membro();
       allow write: if admin();
       match /videos/{v} {
-        allow read: if membro() && (resource.data.visibilidade == 'plataforma' || resource.data.donoId == request.auth.uid || admin());
+        allow read: if videoVisivel();
         allow write: if admin();
       }
     }
@@ -66,25 +95,27 @@ service cloud.firestore {
       allow write: if admin();
     }
     match /treinadores/{id} {
-      allow read: if membro();
+      allow get: if membro();
       allow write: if admin();
     }
-
-    // Planos: o aluno lê o dele; escrita só admin por enquanto.
     match /planos/{id} {
-      allow read: if admin() || (membro() && resource.data.alunoId == request.auth.uid);
-      allow write: if admin();
+      allow get: if membro() && resource.data.alunoId == request.auth.uid;
       match /treinos/{letra} {
-        allow read: if admin() || (membro() && get(/databases/$(database)/documents/planos/$(id)).data.alunoId == request.auth.uid);
-        allow write: if admin();
+        allow read: if membro()
+          && get(/databases/$(database)/documents/planos/$(id)).data.alunoId == request.auth.uid;
       }
     }
-
-    // Pedidos de cadastro: só treinador cria e lê os seus; o admin resolve.
     match /solicitacoes/{id} {
-      allow create: if treinador() && request.resource.data.treinadorId == request.auth.uid && request.resource.data.status == 'pendente';
-      allow read: if admin() || (membro() && resource.data.treinadorId == request.auth.uid);
+      allow create: if treinador() && pedidoValido(request.resource.data);
+      allow read: if admin() || (treinador() && resource.data.treinadorId == request.auth.uid);
       allow update, delete: if admin();
+
+      function pedidoValido(d) {
+        return d.keys().hasOnly(['tipo', 'treinadorId', 'nome', 'youtubeId', 'visibilidadeVideo', 'status'])
+          && d.treinadorId == request.auth.uid && d.status == 'pendente'
+          && d.tipo in ['exercicio', 'tecnica'] && d.nome is string && d.nome.size() > 0
+          && d.youtubeId is string && d.visibilidadeVideo in ['privado', 'plataforma'];
+      }
     }
   }
 }
