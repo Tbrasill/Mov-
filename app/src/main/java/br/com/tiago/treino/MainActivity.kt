@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -178,19 +179,6 @@ private fun AbrirConta(app: android.app.Application, uid: String) {
     }
 }
 
-sealed interface Tela {
-    data object Alimentacao : Tela
-    data object Home : Tela
-    data class Sessao(val letra: String) : Tela
-    data class Ver(val letra: String) : Tela
-    data object Calendario : Tela
-    data object Progresso : Tela
-    data class Detalhe(val id: Long, val origem: Tela) : Tela
-    data class Evolucao(val nome: String) : Tela
-    data object Info : Tela
-    data object Perfil : Tela
-}
-
 val LocalAbrirOrientacoes = compositionLocalOf<() -> Unit> { {} }
 
 @Composable
@@ -199,42 +187,49 @@ fun App(vm: TreinoViewModel) {
     var tela by remember(vm) { mutableStateOf<Tela>(
         if (vm.caminhoPerfil.isNotEmpty()) Tela.Perfil else vm.estado.atual?.let { Tela.Sessao(it.letra) } ?: Tela.Home
     ) }
-    var anterior by remember { mutableStateOf<Tela>(Tela.Home) }
     val mesCalendario = remember { mutableStateOf(Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }) }
     val diaCalendario = remember { mutableStateOf(diaChave(System.currentTimeMillis())) }
+    val estadoDaSessao = key(vm.estado.atual?.id) { rememberSaveableStateHolder() }
     var video by remember { mutableStateOf<Pair<Exercicio, Boolean>?>(null) }
-    fun ir(t: Tela) { anterior = tela; tela = t }
-    var origemInfo by remember { mutableStateOf<Tela?>(null) }
+    fun ir(t: Tela) { tela = t }
+    fun voltar() { tela = tela.destinoAoVoltar() }
     BackHandler(enabled = tela != Tela.Home && video == null) {
-        val o = origemInfo
-        if (tela == Tela.Info && o != null) { origemInfo = null; tela = o; return@BackHandler }
-        tela = when (val atual = tela) {
-            is Tela.Evolucao -> anterior
-            is Tela.Detalhe -> atual.origem
-            else -> Tela.Home
-        }
+        voltar()
     }
-    val comBarra = tela is Tela.Home || tela == Tela.Calendario || tela == Tela.Info || tela == Tela.Progresso
+    val comBarra = tela == Tela.Home || tela == Tela.Calendario || tela == Tela.Info() || tela == Tela.Progresso
     val relogio = when (tela) {
         Tela.Home, Tela.Calendario, is Tela.Detalhe -> dadosDoRelogio(vm, tela)
         else -> DadosMi()
     }
     var abaProgresso by remember { mutableIntStateOf(0) }
-    CompositionLocalProvider(LocalMi provides relogio, LocalAbrirOrientacoes provides { origemInfo = tela; tela = Tela.Info }) {
+    CompositionLocalProvider(LocalMi provides relogio, LocalAbrirOrientacoes provides { ir(Tela.Info(tela)) }) {
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         when (val t = tela) {
             Tela.Home -> Home(vm, comida, ::ir) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
-            Tela.Alimentacao -> AlimentacaoTela(vm, comida) { tela = Tela.Home }
-            is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }, { ir(Tela.Detalhe(it, t)) }) { quando -> vm.iniciar(t.letra, quando); tela = Tela.Sessao(t.letra) }
-            is Tela.Sessao -> SessaoTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) })
-            Tela.Calendario -> CalendarioTela(vm, mesCalendario, diaCalendario, { tela = Tela.Detalhe(it, Tela.Calendario) }, { tela = Tela.Sessao(it) }) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
-            is Tela.Detalhe -> DetalheTela(vm, t.id) { tela = t.origem }
-            is Tela.Evolucao -> EvolucaoTela(vm, t.nome) { tela = anterior }
-            Tela.Progresso -> ProgressoTela(vm, abaProgresso, { abaProgresso = it }) { ir(Tela.Evolucao(it)) }
-            Tela.Info -> InfoTela(vm)
+            Tela.Alimentacao -> AlimentacaoTela(vm, comida, ::voltar)
+            is Tela.Ver -> VerTela(vm, t.letra, ::voltar, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it, t)) }, { ir(Tela.Detalhe(it, t)) }) { quando ->
+                vm.iniciar(t.letra, quando); ir(Tela.Sessao(t.letra, t))
+            }
+            is Tela.Sessao -> estadoDaSessao.SaveableStateProvider("sessao") {
+                SessaoTela(
+                    vm = vm,
+                    letra = t.letra,
+                    voltar = ::voltar,
+                    aposFinalizar = { ir(Tela.Home) },
+                    abrirVideo = { ex, tec -> video = ex to tec },
+                    evolucao = { ir(Tela.Evolucao(it, t)) },
+                )
+            }
+            Tela.Calendario -> CalendarioTela(vm, mesCalendario, diaCalendario, { ir(Tela.Detalhe(it, t)) }, { ir(Tela.Sessao(it, t)) }) { letra, quando ->
+                vm.iniciar(letra, quando); ir(Tela.Sessao(letra, t))
+            }
+            is Tela.Detalhe -> DetalheTela(vm, t.id, ::voltar)
+            is Tela.Evolucao -> EvolucaoTela(vm, t.nome, ::voltar)
+            Tela.Progresso -> ProgressoTela(vm, abaProgresso, { abaProgresso = it }) { ir(Tela.Evolucao(it, t)) }
+            is Tela.Info -> InfoTela(vm, if (t.origem != null) ::voltar else null)
             Tela.Perfil -> PerfilTela(vm) { vm.caminhoPerfil = emptyList(); tela = Tela.Home }
         }
-        if (comBarra) BarraInferior(tela, Modifier.align(Alignment.BottomCenter)) { origemInfo = null; tela = it }
+        if (comBarra) BarraInferior(tela, Modifier.align(Alignment.BottomCenter), ::ir)
         video?.let { (ex, tec) -> VideoModal(ex, tec) { video = null } }
     }
     }
@@ -255,7 +250,7 @@ private fun BarraInferior(tela: Tela, modifier: Modifier, ir: (Tela) -> Unit) {
             item(Tela.Home, R.drawable.move_inicio, "Início")
             item(Tela.Calendario, R.drawable.move_calendario, "Calendário")
             item(Tela.Progresso, R.drawable.move_evolucao, "Evolução")
-            item(Tela.Info, R.drawable.move_orientacoes, "Orientações")
+            item(Tela.Info(), R.drawable.move_orientacoes, "Orientações")
         }
     }
 }
@@ -520,7 +515,14 @@ private fun AvisoMalu(titulo: String, detalhe: String, modifier: Modifier, fecha
 }
 
 @Composable
-private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirVideo: (Exercicio, Boolean) -> Unit, evolucao: (String) -> Unit) {
+private fun SessaoTela(
+    vm: TreinoViewModel,
+    letra: String,
+    voltar: () -> Unit,
+    aposFinalizar: () -> Unit,
+    abrirVideo: (Exercicio, Boolean) -> Unit,
+    evolucao: (String) -> Unit,
+) {
     val treino = vm.treino(letra)
     val sessao = vm.estado.atual
     LaunchedEffect(letra) { vm.iniciar(letra) }
@@ -552,7 +554,7 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
     LaunchedEffect(avisoMalu) { if (avisoMalu != null) { delay(4500); avisoMalu = null } }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        Topo("Treino $letra", sair) {
+        Topo("Treino $letra", voltar) {
             Box(Modifier.clip(RoundedCornerShape(50)).background(Lima).clickable { concluir = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 RotuloTreino(R.drawable.move_treino_finalizar_treino, "Finalizar", SobreAcento)
             }
@@ -602,7 +604,7 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
                 OutlinedTextField(value = relato, onValueChange = { relato = it }, label = { Text("Relato para o Gabriel (opcional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(onClick = { concluir = false; vm.finalizar(relato); sair() }) { Text("Finalizar") } },
+        confirmButton = { TextButton(onClick = { concluir = false; vm.finalizar(relato); aposFinalizar() }) { Text("Finalizar") } },
         dismissButton = { TextButton(onClick = { concluir = false }) { Text("Continuar") } },
     )
 }
@@ -1420,11 +1422,11 @@ private fun rotuloMicro(m: Microciclo): Pair<String, Color> = when {
 }
 
 @Composable
-private fun InfoTela(vm: TreinoViewModel) {
+private fun InfoTela(vm: TreinoViewModel, voltar: (() -> Unit)?) {
     var aba by rememberSaveable { mutableIntStateOf(0) }
     val atual = vm.estado.microciclo.coerceAtMost(vm.totalMicrociclos)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Topo("Orientações", null) }
+        item { Topo("Orientações", voltar) }
         item {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Cartao).padding(4.dp)) {
                 listOf("Microciclos", "Regras", "Dúvidas").forEachIndexed { n, t ->

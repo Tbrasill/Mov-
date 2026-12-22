@@ -11,6 +11,8 @@ Adaptação da [revisão 3d6f636 do Coala](https://github.com/administrativo-art
 5. Solicite revisão independente de Velma e revisão de Íris a cada implementação. Inclua Trinity em mudanças de autenticação, autorização, armazenamento ou segurança. Forneça diff e evidências sanitizadas. Confira isolamento de escrita, terminal, conectores e rede. Se houver limitação, documente a revisão direta e o que ficou sem validação independente. Devolva correções ao implementador e revise os pontos afetados.
 6. Em trabalhos críticos ou complexos, peça ao Advisor que confira as evidências finais. Registre resultado local, publicação e validação operacional separadamente. Para distribuição autorizada, consulte Rocket sobre sequência, interrupção e reversão e confira o destino após publicar.
 
+Em cada implementação, use o [Guia de design do Movê](../design.md) para identificar o impacto na navegação. Para os caminhos afetados, registre origem, ação, destino, retorno pela seta e pelo Android e contexto preservado. Edna define os caminhos, Velma confere a regressão e TARS registra a cobertura e as pendências. Uma mudança em navegação compartilhada inclui a conferência dos fluxos que a reutilizam.
+
 ## Consulta ao Advisor
 
 O fluxo local adapta a [ferramenta da Anthropic](https://code.claude.com/docs/en/advisor) ao Codex e ao Claude Code por perfis do projeto. O executor conserva a tarefa e pede orientação a um modelo mais forte no ponto de decisão. Preserve o contexto mínimo mesmo se a ferramenta nativa estiver disponível.

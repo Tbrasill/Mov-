@@ -4,6 +4,8 @@
 
 Use Visualize por padrão para apresentar telas novas, redesenhos, navegação e comparações de interface antes da implementação. Mostre a prévia ao usuário assim que estiver pronta, com dados fictícios e interações locais. Para alternativas, use o carrossel com nomes descritivos e respeite a quantidade pedida. Preserve a identidade do Movê e mostre o que muda conforme as integrações ativadas. Reaproveite a opção já escolhida. Em ajustes pontuais com escopo claro, não introduza uma etapa extra de aprovação. Se Visualize estiver indisponível, informe e forneça uma prévia interativa local equivalente. Diferencie protótipo, implementação Android e validação no aparelho.
 
+Use o [Guia de design do Movê](docs/design.md) em toda implementação. Confira os caminhos afetados de avanço e retorno, incluindo as diferentes origens, a seta do cabeçalho e o Voltar do Android. Registre os destinos, o contexto preservado e o nível de validação. Edna define e implementa o fluxo, Velma revisa os caminhos e TARS confere as evidências. Registre a ausência de impacto se a mudança não afetar navegação.
+
 ## Coordenação e entrega
 
 Para commits, PRs, CI, promoção e rollout siga [Entrega e recuperação](docs/engineering/publicacao.md). Confirme os checks do SHA e a árvore promovida antes de distribuir.
