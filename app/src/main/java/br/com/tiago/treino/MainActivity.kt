@@ -182,6 +182,7 @@ sealed interface Tela {
     data class Sessao(val letra: String) : Tela
     data class Ver(val letra: String) : Tela
     data object Calendario : Tela
+    data object Progresso : Tela
     data class Detalhe(val id: Long) : Tela
     data class Evolucao(val nome: String) : Tela
     data object Info : Tela
@@ -204,8 +205,9 @@ fun App(vm: TreinoViewModel) {
         if (tela == Tela.Info && o != null) { origemInfo = null; tela = o; return@BackHandler }
         tela = if (tela is Tela.Evolucao) anterior else if (tela is Tela.Detalhe) Tela.Calendario else Tela.Home
     }
-    val comBarra = tela is Tela.Home || tela == Tela.Calendario || tela == Tela.Info
-    CompositionLocalProvider(LocalAbrirOrientacoes provides { origemInfo = tela; tela = Tela.Info }) {
+    val comBarra = tela is Tela.Home || tela == Tela.Calendario || tela == Tela.Info || tela == Tela.Progresso
+    val relogio = dadosDoRelogio(vm, tela)
+    CompositionLocalProvider(LocalMi provides relogio, LocalAbrirOrientacoes provides { origemInfo = tela; tela = Tela.Info }) {
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         when (val t = tela) {
             Tela.Home -> Home(vm, ::ir) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
@@ -214,6 +216,7 @@ fun App(vm: TreinoViewModel) {
             Tela.Calendario -> CalendarioTela(vm, mesCalendario, diaCalendario, { tela = Tela.Detalhe(it) }, { tela = Tela.Sessao(it) }) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
             is Tela.Detalhe -> DetalheTela(vm, t.id) { tela = Tela.Calendario }
             is Tela.Evolucao -> EvolucaoTela(vm, t.nome) { tela = anterior }
+            Tela.Progresso -> ProgressoTela(vm) { ir(Tela.Evolucao(it)) }
             Tela.Info -> InfoTela(vm)
             Tela.Perfil -> PerfilTela { tela = Tela.Home }
         }
@@ -237,6 +240,7 @@ private fun BarraInferior(tela: Tela, modifier: Modifier, ir: (Tela) -> Unit) {
             }
             item(Tela.Home, Icons.Default.Home, "Início")
             item(Tela.Calendario, Icons.Default.CalendarMonth, "Calendário")
+            item(Tela.Progresso, Icons.AutoMirrored.Filled.TrendingUp, "Evolução")
             item(Tela.Info, Icons.Default.Info, "Orientações")
         }
     }
@@ -300,11 +304,13 @@ private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit, comecar: (String, Long
         item { SemanaFaixa(vm, ir) }
         item { ProximoCartao(vm, letra, ir) { escolhendoDia = true } }
         item { OutrosTreinos(vm, letra, ir) }
+        item { PainelDiaMi(inicio = true) }
         item {
             val hoje = diaChave(System.currentTimeMillis())
             val deHoje = e.cardios.filter { diaChave(it.quando) == hoje }
             val naoFiz = deHoje.isNotEmpty() && deHoje.all { it.minutos == 0 }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LocalMi.current.atividades.filter { it.dia == hoje }.forEach { LinhaCardioMi(it) }
                 deHoje.forEach { c ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).clickable { editarCardio = c; cardio = true }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Hoje: " + if (c.minutos > 0) listOfNotNull(c.tipo.ifEmpty { "cardio" }, duracao(c.minutos)).joinToString(" · ") else "não fiz cardio", fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -356,7 +362,7 @@ private fun SemanaFaixa(vm: TreinoViewModel, ir: (Tela) -> Unit) {
             val chaveDia = diaChave(d.timeInMillis)
             val treinos = e.sessoes.filter { diaChave(it.inicio) == chaveDia }
             val ultimo = treinos.lastOrNull()
-            val temCardio = e.cardios.any { diaChave(it.quando) == chaveDia && it.minutos > 0 }
+            val temCardio = LocalMi.current.atividades.any { it.dia == chaveDia } || e.cardios.any { diaChave(it.quando) == chaveDia && it.minutos > 0 }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(nome, color = if (chaveDia == hoje) Lima else Suave, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(4.dp))
@@ -906,7 +912,7 @@ private fun CartaoExercicio(
 }
 
 /** 90 -> "1 h 30 min"; 45 -> "45 min". */
-private fun duracao(min: Int) = if (min < 60) "$min min" else "${min / 60} h" + (if (min % 60 > 0) " ${min % 60} min" else "")
+internal fun duracao(min: Int) = if (min < 60) "$min min" else "${min / 60} h" + (if (min % 60 > 0) " ${min % 60} min" else "")
 
 /** Cartão de cardio: lista os lançamentos (tocar edita) e permite registrar mais. `quando` nulo = só leitura de novos. */
 @Composable
@@ -915,6 +921,9 @@ private fun CardioCartao(vm: TreinoViewModel, lista: List<Cardio>, quando: Long?
     var novo by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Cardio", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        LocalMi.current.atividades.filter { c ->
+            if (sessaoId != null) c.sessaoId == sessaoId else quando != null && c.dia == diaChave(quando)
+        }.forEach { LinhaCardioMi(it) }
         val naoFiz = quando?.let { q -> vm.estado.cardios.firstOrNull { it.minutos == 0 && diaChave(it.quando) == diaChave(q) } }
         (lista + listOfNotNull(naoFiz)).distinctBy { it.id }.forEach { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Cartao2).clickable { editando = c }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -989,6 +998,7 @@ private fun CalendarioTela(
     val hoje = Calendar.getInstance()
     var mesRef by mesEstado
     var selecionado by diaEstado
+    val aerobicos = LocalMi.current.atividades
     var escolhendoTreino by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
     val usuario by rememberUsuario()
@@ -1050,7 +1060,7 @@ private fun CalendarioTela(
                                                 modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(12.dp),
                                             )
                                         }
-                                        if (vm.estado.cardios.any { diaChave(it.quando) == k && it.minutos > 0 }) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(6.dp).clip(CircleShape).background(if (corDia != null) Color.White else Ciano))
+                                        if (aerobicos.any { it.dia == k } || vm.estado.cardios.any { diaChave(it.quando) == k && it.minutos > 0 }) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(6.dp).clip(CircleShape).background(if (corDia != null) Color.White else Ciano))
                                     }
                                 }
                             }
@@ -1083,7 +1093,7 @@ private fun CalendarioTela(
             if (doDia.isEmpty()) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp)) {
                     Column {
-                        Text(if (cardiosDia.none { it.minutos > 0 }) "Sem treino" else "Só cardio", fontWeight = FontWeight.SemiBold, color = Suave)
+                        Text(if (cardiosDia.none { it.minutos > 0 } && aerobicos.none { it.dia == selecionado }) "Sem treino" else "Só cardio", fontWeight = FontWeight.SemiBold, color = Suave)
                         Text(dataTxt, color = Suave, fontSize = 13.sp)
                         vm.estado.motivos[selecionado]?.takeIf { it.isNotEmpty() }?.let { Text("Motivo: ${it.lowercase()}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                     }
@@ -1121,6 +1131,7 @@ private fun CalendarioTela(
                     }
                 }
             }
+            if (quandoCardio != null) PainelDiaMi(quandoCardio)
             if (quandoCardio != null || cardiosDia.isNotEmpty()) CardioCartao(vm, cardiosDia, quandoCardio)
             if (escolhendoTreino && quandoCardio != null) {
                 val atual = vm.estado.atual
@@ -1157,10 +1168,19 @@ private fun CalendarioTela(
             val segunda = Calendar.getInstance().apply { timeInMillis = ref; add(Calendar.DAY_OF_MONTH, -((get(Calendar.DAY_OF_WEEK) + 5) % 7)) }
             val domingo = (segunda.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 6) }
             val periodo = diaChave(segunda.timeInMillis)..diaChave(domingo.timeInMillis)
-            val minutos = vm.estado.cardios.filter { diaChave(it.quando) in periodo }.sumOf { it.minutos }
+            val minutos = vm.estado.cardios.filter { diaChave(it.quando) in periodo }.sumOf { it.minutos } +
+                aerobicos.filter { it.dia in periodo }.sumOf { it.minutos }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).padding(16.dp)) {
                 Row { Text("Cardio da semana", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("$minutos de $META_CARDIO_SEMANA min", fontWeight = FontWeight.Bold, color = Ciano) }
                 Text("${dia(segunda.timeInMillis)} a ${dia(domingo.timeInMillis)}", color = Suave, fontSize = 12.sp)
+                val relogio = LocalMi.current
+                val cobertura = relogio.coberturaCardio
+                if (cobertura != null) {
+                    Text(cobertura.legendaSemana(diaLocal(segunda.timeInMillis)), fontSize = 13.sp)
+                } else if (relogio.cardioSelecionado) {
+                    Text(if (relogio.aviso != null) "Somente lançamentos manuais. Confira o acesso ao Mi Fitness."
+                        else "Consultando o cardio no Mi Fitness…", fontSize = 13.sp)
+                }
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Cartao2)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth((minutos.toFloat() / META_CARDIO_SEMANA).coerceIn(0f, 1f)).background(Ciano))
@@ -1229,6 +1249,7 @@ private fun DetalheTela(vm: TreinoViewModel, id: Long, voltar: () -> Unit) {
                 }
             }
             item { CardioCartao(vm, vm.estado.cardios.filter { it.sessaoId == s.id }, s.inicio, s.id) }
+            item { MedidasTreinoMi(s) }
             items(t.exercicios.filter { ex -> ex.series.indices.any { s.cargas[chave(ex, it)]?.isNotBlank() == true } }) { ex ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cartao).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Miniatura(ex.videos.firstOrNull(), 52)

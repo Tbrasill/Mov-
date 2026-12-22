@@ -11,6 +11,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -23,10 +26,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Perfil local: nome e foto escolhidos no app; sem eles, valem o nome e a foto da conta Google. */
 object Perfil {
@@ -35,11 +43,6 @@ object Perfil {
     fun nome(arquivos: ArquivosConta, padrao: String?): String =
         arquivos.nome.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }
             ?: padrao?.takeIf { it.isNotBlank() } ?: "Aluno"
-
-    fun salvarNome(arquivos: ArquivosConta, nome: String) {
-        arquivos.gravar(arquivos.nome, nome.trim())
-        versao++
-    }
 
     /** Recorta o centro em quadrado, reduz para até 512 px e guarda. */
     fun salvarFoto(c: Context, arquivos: ArquivosConta, uri: Uri): Boolean = runCatching {
@@ -83,10 +86,19 @@ fun PerfilTela(voltar: () -> Unit) {
     val arquivos = LocalArquivos.current
     val u by rememberUsuario()
     val v = Perfil.versao
-    var nome by remember(v) { mutableStateOf(Perfil.nome(arquivos, u?.displayName)) }
+    val escopo = rememberCoroutineScope()
+    val nomeInicial = remember(arquivos) { Perfil.nome(arquivos, u?.displayName) }
+    var nome by remember(arquivos) { mutableStateOf(nomeInicial) }
+    val leitura by produceState<Result<Medidas>?>(null, arquivos) {
+        value = withContext(Dispatchers.IO) { runCatching { lerMedidas(arquivos) } }
+    }
+    var medidas by remember(arquivos, leitura) { mutableStateOf(leitura?.getOrNull() ?: Medidas()) }
+    var salvando by remember(arquivos) { mutableStateOf(false) }
+    var erro by remember(arquivos) { mutableStateOf<String?>(null) }
+    var descartar by remember(arquivos) { mutableStateOf(false) }
     val escolher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) Perfil.salvarFoto(c, arquivos, uri) }
     val temFotoLocal = remember(v) { arquivos.foto.exists() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Topo("Perfil", voltar)
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -97,28 +109,92 @@ fun PerfilTela(voltar: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
-            value = nome, onValueChange = { nome = it.take(30) }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            value = nome, onValueChange = { nome = it.take(30) }, label = { Text("Nome") }, singleLine = true, enabled = !salvando, modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(20.dp))
+        Text("Dados físicos", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("Opcionais e salvos só neste aparelho. Para apagar um dado, deixe o campo vazio e salve.",
+            color = Suave, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+        when {
+            leitura == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            leitura?.isFailure == true -> {
+                Text("Não foi possível ler as medidas. Você pode salvar o nome mesmo assim.",
+                    color = MaterialTheme.colorScheme.error)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = descartar, onCheckedChange = { descartar = it }, enabled = !salvando)
+                    Text("Excluir medidas ilegíveis ao salvar")
+                }
+            }
+            else -> {
+                CampoFisico("Idade", "anos", medidas.idade, medidas.erroIdade, !salvando, KeyboardType.Number) {
+                    medidas = medidas.copy(idade = it)
+                }
+                CampoFisico("Peso", "kg", medidas.peso, medidas.erroPeso, !salvando) {
+                    medidas = medidas.copy(peso = it)
+                }
+                CampoFisico("Altura", "cm", medidas.altura, medidas.erroAltura, !salvando, acao = ImeAction.Done) {
+                    medidas = medidas.copy(altura = it)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        MiFitness()
+        Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Cartao).padding(14.dp)) {
             Column {
                 Text("Conta Google", color = Suave, fontSize = 12.sp)
                 Text(u?.email ?: "—")
-                Spacer(Modifier.height(8.dp))
-                Text("Backup", color = Suave, fontSize = 12.sp)
-                Text(SyncStatus.texto, fontSize = 14.sp)
             }
         }
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                enabled = !salvando && leitura != null && medidas.validas,
+                onClick = {
+                    salvando = true
+                    erro = null
+                    val gravarMedidas = leitura?.isSuccess == true || descartar
+                    escopo.launch {
+                        erro = withContext(Dispatchers.IO) {
+                            salvarPerfil(arquivos, nome, medidas.takeIf { gravarMedidas })
+                        }
+                        Perfil.versao++
+                        salvando = false
+                        if (erro == null) voltar()
+                    }
+                },
+            ) { Text(if (salvando) "Salvando…" else "Salvar", fontWeight = FontWeight.Bold) }
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Lima).clickable { Perfil.salvarNome(arquivos, nome); voltar() }.padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("Salvar", color = SobreAcento, fontWeight = FontWeight.Bold) }
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Cartao2).clickable { sair() }.padding(vertical = 14.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Cartao2).clickable(enabled = !salvando) { sair() }.padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Sair da conta", fontWeight = FontWeight.Bold) }
         }
     }
+}
+
+@Composable
+private fun CampoFisico(
+    titulo: String,
+    unidade: String,
+    valor: String,
+    erro: String?,
+    habilitado: Boolean,
+    teclado: KeyboardType = KeyboardType.Decimal,
+    acao: ImeAction = ImeAction.Next,
+    alterar: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = valor,
+        onValueChange = { alterar(it.trim()) },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        enabled = habilitado,
+        label = { Text(titulo) },
+        suffix = { Text(unidade) },
+        singleLine = true,
+        isError = erro != null,
+        supportingText = if (erro == null) null else ({ Text(erro) }),
+        keyboardOptions = KeyboardOptions(keyboardType = teclado, imeAction = acao),
+    )
 }

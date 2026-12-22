@@ -14,8 +14,8 @@ android {
         applicationId = "br.com.tiago.treino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.5.1"
+        versionCode = 8
+        versionName = "0.5.2"
         manifestPlaceholders["coletarFalhas"] = "false"
     }
     buildTypes {
@@ -46,6 +46,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.biometric:biometric:1.1.0")
     // O biometric traz um fragment antigo, que quebra o seletor de fotos.
     implementation("androidx.fragment:fragment-ktx:1.8.6")

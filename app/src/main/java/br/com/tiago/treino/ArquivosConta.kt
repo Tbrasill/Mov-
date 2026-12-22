@@ -12,6 +12,8 @@ class ArquivosConta(raiz: File, uid: String) {
     val plano = File(pasta, "plano_remoto.json")
     val foto = File(pasta, "perfil.jpg")
     val nome = File(pasta, "nome.txt")
+    val medidas = File(pasta, "medidas.json")
+    val miFitness = File(pasta, "mi-fitness.ativo")
 
     init {
         require(uid.isNotBlank())
