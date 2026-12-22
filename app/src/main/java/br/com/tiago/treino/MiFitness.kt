@@ -26,7 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val aviso = "Escolha o que o Movê pode ler do Mi Fitness pelo Health Connect deste aparelho. Confira se os dados são seus. Ao abrir o Início ou o Calendário, o Movê atualiza os últimos 7 dias em memória. No detalhe, consulta o horário do treino e procura cardio até uma hora antes ou depois. Só suas escolhas ficam salvas nesta conta. Dados do relógio ficam fora dos relatórios e da sincronização do Movê. Desmarque para parar a leitura. Revogue permissões no Health Connect para remover o acesso do app. Os originais continuam na fonte."
+private const val aviso = "Escolha o que o Movê pode ler do Mi Fitness pelo Health Connect deste aparelho. Confira se os dados são seus. Início, Calendário e detalhes de treino consultam apenas cardio. O vínculo considera até uma hora antes ou depois do treino. Em Evolução, escolha uma métrica para consultar os últimos 7 dias ou o horário de um treino. Para o sono, a data do despertar pode incluir a noite anterior. Só suas escolhas ficam salvas nesta conta. Dados do relógio ficam fora dos relatórios e da sincronização do Movê. Desmarque e salve para parar a leitura. Revogue permissões no Health Connect para remover o acesso do app. Os originais continuam na fonte."
 
 class PrivacidadeSaudeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,26 +47,39 @@ class PrivacidadeSaudeActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun MiFitness() {
+internal fun MiFitness(voltar: () -> Unit) {
     val arquivos = LocalArquivos.current
-    key(arquivos) { PreferenciasMi(arquivos) }
+    key(arquivos) { PreferenciasMi(arquivos, voltar) }
 }
 
 @Composable
-private fun PreferenciasMi(arquivos: ArquivosConta) {
+private fun PreferenciasMi(arquivos: ArquivosConta, voltar: () -> Unit) {
     val contexto = LocalContext.current
     var escolhas by remember { mutableStateOf(arquivos.escolhasMi()) }
     var acesso by remember { mutableStateOf(emptySet<String>()) }
     var erro by remember { mutableStateOf<String?>(null) }
     var revisao by remember { mutableIntStateOf(0) }
-    var aberto by remember { mutableStateOf(false) }
+    var rascunho by remember { mutableStateOf(escolhas) }
+    var detalhes by remember { mutableStateOf(false) }
+    var conferido by remember { mutableStateOf(false) }
     var pendente by remember { mutableStateOf(false) }
+    var confirmar by remember { mutableStateOf(false) }
+    fun retornar() {
+        if (rascunho != escolhas) confirmar = true else voltar()
+    }
+    androidx.activity.compose.BackHandler { retornar() }
+    Topo("Mi Fitness", ::retornar)
+    if (confirmar) AlertDialog(onDismissRequest = { confirmar = false },
+        title = { Text("Descartar alterações?") },
+        text = { Text("As escolhas anteriores continuarão valendo.") },
+        confirmButton = { TextButton(onClick = voltar) { Text("Descartar") } },
+        dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Continuar editando") } })
     val status = remember(revisao) {
         runCatching { HealthConnectClient.getSdkStatus(contexto) }.getOrDefault(HealthConnectClient.SDK_UNAVAILABLE)
     }
     fun salvar(novas: Set<RecursoMi>): Boolean {
         return runCatching { arquivos.salvarMi(novas) }
-            .onSuccess { escolhas = novas; erro = null }
+            .onSuccess { escolhas = novas; rascunho = novas; erro = null }
             .onFailure { erro = "Não foi possível salvar a escolha. Confira as permissões no Health Connect." }.isSuccess
     }
     fun abrir(intent: Intent) {
@@ -75,19 +88,20 @@ private fun PreferenciasMi(arquivos: ArquivosConta) {
     fun loja(pacote: String) = Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$pacote".toUri())
     val launcher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract()
-    ) { concedidas ->
-        if (concedidas.isEmpty()) erro = "Sem autorização. Confira as permissões no Health Connect."
+    ) {
         pendente = false
         revisao++
     }
     LifecycleResumeEffect(Unit) {
         revisao++
-        onPauseOrDispose { acesso = emptySet() }
+        onPauseOrDispose { acesso = emptySet(); conferido = false }
     }
-    LaunchedEffect(revisao, aberto) {
-        if (aberto && status == HealthConnectClient.SDK_AVAILABLE) {
+    LaunchedEffect(revisao) {
+        if (status == HealthConnectClient.SDK_AVAILABLE) {
             try {
                 acesso = HealthConnectClient.getOrCreate(contexto).permissionController.getGrantedPermissions()
+                erro = null
+                conferido = true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -97,49 +111,59 @@ private fun PreferenciasMi(arquivos: ArquivosConta) {
     }
     Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(16.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Integrações", color = Suave)
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Mi Fitness", fontWeight = FontWeight.Bold)
-                Text("Health Connect · ${escolhas.size} selecionados", style = MaterialTheme.typography.bodySmall)
+        Text("Escolha os dados que o Movê pode ler pelo Health Connect. Só os indicadores marcados serão solicitados.")
+        TextButton(onClick = { detalhes = !detalhes }) { Text(if (detalhes) "Ocultar detalhes" else "Privacidade e sincronização") }
+        if (detalhes) {
+            Text(aviso, style = MaterialTheme.typography.bodySmall)
+            Text("No Mi Fitness, abra Perfil → Dados de terceiros → Health Connect e compartilhe as categorias desejadas.")
+            TextButton(onClick = { abrir(contexto.packageManager.getLaunchIntentForPackage(XIAOMI) ?: loja(XIAOMI)) }) {
+                Text("Abrir Mi Fitness")
             }
-            TextButton(onClick = { aberto = !aberto }) { Text(if (aberto) "Fechar" else "Configurar") }
-        }
-        if (!aberto) return@Column
-        Text(aviso, style = MaterialTheme.typography.bodySmall)
-        Text("No Mi Fitness, abra Perfil → Dados de terceiros → Health Connect e compartilhe as categorias desejadas.")
-        TextButton(onClick = { abrir(contexto.packageManager.getLaunchIntentForPackage(XIAOMI) ?: loja(XIAOMI)) }) {
-            Text("Abrir Mi Fitness")
         }
         val disponivel = status == HealthConnectClient.SDK_AVAILABLE
         for (recurso in RecursoMi.entries) {
-            val marcado = recurso in escolhas
+            val marcado = recurso in rascunho
             val autorizado = recurso.permissao in acesso
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(recurso.titulo, fontWeight = FontWeight.SemiBold)
                     Text(recurso.descricao, style = MaterialTheme.typography.bodySmall)
-                    if (marcado && !autorizado) Text("Pausado • sem permissão", color = Lima)
+                    if (marcado && recurso in escolhas && conferido && !autorizado) Text("Pausado • sem permissão", color = Lima)
                 }
-                Switch(checked = marcado, enabled = !pendente && (marcado || disponivel),
+                Checkbox(checked = marcado, enabled = !pendente && (marcado || disponivel),
                     modifier = Modifier.semantics { contentDescription = recurso.titulo },
                     onCheckedChange = { ligar ->
-                        when {
-                            !ligar -> salvar(escolhas - recurso)
-                            autorizado -> salvar(escolhas + recurso)
-                            else -> {
-                                if (!salvar(escolhas + recurso)) return@Switch
-                                pendente = true
-                                runCatching { launcher.launch(setOf(recurso.permissao)) }.onFailure {
-                                    pendente = false
-                                    erro = "Abra as permissões no Health Connect."
-                                }
-                            }
-                        }
+                        rascunho = if (ligar) rascunho + recurso else rascunho - recurso
                     })
             }
         }
-        Text("As escolhas são salvas na hora. O cardio manual tem prioridade.", style = MaterialTheme.typography.bodySmall)
+        val faltantes = rascunho.permissoesPendentes(acesso)
+        val pedir = faltantes.isNotEmpty() && disponivel && conferido
+        val soRemover = rascunho != escolhas && escolhas.containsAll(rascunho)
+        Button(modifier = Modifier.fillMaxWidth(), enabled = !pendente &&
+            (soRemover || (conferido && (pedir || rascunho != escolhas))), onClick = {
+            if (salvar(rascunho) && pedir && !soRemover) {
+                pendente = true
+                runCatching { launcher.launch(faltantes) }.onFailure {
+                    pendente = false
+                    erro = "Abra as permissões no Health Connect."
+                }
+            }
+        }) {
+            Text(when {
+                pendente -> "Aguardando autorização…"
+                pedir && !soRemover -> "Autorizar selecionados"
+                rascunho != escolhas -> "Salvar escolhas"
+                escolhas.isEmpty() -> "Selecione os indicadores"
+                else -> "Escolhas salvas"
+            })
+        }
+        if (rascunho != escolhas) Text("Alterações ainda não salvas.", style = MaterialTheme.typography.bodySmall)
+        if (conferido && escolhas.isNotEmpty()) {
+            val n = escolhas.permitidas(acesso).size
+            Text("$n de ${escolhas.size} com acesso.", style = MaterialTheme.typography.bodySmall)
+            if (n < escolhas.size) Text("As escolhas sem permissão ficam salvas e pausadas até você conceder o acesso no Health Connect.", style = MaterialTheme.typography.bodySmall)
+        }
         when (status) {
             HealthConnectClient.SDK_AVAILABLE ->
                 TextButton(onClick = { abrir(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) }) {
@@ -159,15 +183,16 @@ private fun PreferenciasMi(arquivos: ArquivosConta) {
 internal val LocalMi = compositionLocalOf { DadosMi() }
 
 @Composable
-internal fun dadosDoRelogio(vm: TreinoViewModel, tela: Tela): DadosMi {
-    if (tela != Tela.Home && tela != Tela.Calendario && tela !is Tela.Detalhe) return DadosMi()
+internal fun dadosDoRelogio(
+    vm: TreinoViewModel, tela: Tela, metrica: RecursoMi? = null, sessao: Sessao? = null,
+): DadosMi {
+    if (tela == Tela.Progresso && metrica == null) return DadosMi()
     val arquivos = vm.arquivos
     val contexto = LocalContext.current
-    val treino = (tela as? Tela.Detalhe)?.let { t -> vm.estado.sessoes.find { it.id == t.id } }
+    val treino = sessao ?: (tela as? Tela.Detalhe)?.let { t -> vm.estado.sessoes.find { it.id == t.id } }
     if (tela is Tela.Detalhe && treino == null) return DadosMi()
-    val escolhas = remember(arquivos, tela) {
-        val selecionadas = arquivos.escolhasMi()
-        if (tela is Tela.Detalhe) selecionadas - RecursoMi.SONO else selecionadas
+    val escolhas = remember(arquivos, tela, metrica) {
+        recursosDaTela(tela, arquivos.escolhasMi(), metrica)
     }
     if (escolhas.isEmpty()) return DadosMi()
     var revisao by remember { mutableIntStateOf(0) }
@@ -178,8 +203,8 @@ internal fun dadosDoRelogio(vm: TreinoViewModel, tela: Tela): DadosMi {
         onPauseOrDispose { visivel = false }
     }
     if (!visivel) return DadosMi()
-    var dados by remember(arquivos, tela, revisao, treino) { mutableStateOf(DadosMi()) }
-    LaunchedEffect(arquivos, tela, revisao, treino) {
+    var dados by remember(arquivos, tela, revisao, treino, escolhas) { mutableStateOf(DadosMi()) }
+    LaunchedEffect(arquivos, tela, revisao, treino, escolhas) {
         val resultado = try {
             withContext(Dispatchers.IO) { HealthConnectClient.getOrCreate(contexto).atualizarMi(escolhas, treino) }
         } catch (e: CancellationException) {
@@ -195,3 +220,10 @@ internal fun dadosDoRelogio(vm: TreinoViewModel, tela: Tela): DadosMi {
     }
     return dados.copy(atividades = lista, cardioSelecionado = RecursoMi.CARDIO in escolhas, atualizar = { revisao++ })
 }
+
+internal fun recursosDaTela(tela: Tela, escolhas: Set<RecursoMi>, metrica: RecursoMi? = null): Set<RecursoMi> =
+    when (tela) {
+        Tela.Home, Tela.Calendario, is Tela.Detalhe -> escolhas.intersect(setOf(RecursoMi.CARDIO))
+        Tela.Progresso -> escolhas.filterTo(mutableSetOf()) { it == metrica && it != RecursoMi.CARDIO }
+        else -> emptySet()
+    }

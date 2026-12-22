@@ -9,6 +9,41 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class RelogioTest {
+    @Test fun solicitaEmLoteSomenteOQueFalta() {
+        val selecionados = setOf(RecursoMi.CARDIO, RecursoMi.PULSO, RecursoMi.PASSOS)
+        val ativos = setOf(RecursoMi.CARDIO.permissao, RecursoMi.SONO.permissao)
+        assertEquals(setOf(RecursoMi.PULSO.permissao, RecursoMi.PASSOS.permissao),
+            selecionados.permissoesPendentes(ativos))
+        assertEquals(setOf(RecursoMi.CARDIO), selecionados.permitidas(ativos))
+        assertTrue(emptySet<RecursoMi>().permissoesPendentes(ativos).isEmpty())
+        assertTrue(selecionados.permissoesPendentes(RecursoMi.entries.map { it.permissao }.toSet()).isEmpty())
+    }
+
+    @Test fun historicoPorExercicioPreservaDatasPesosERepeticoes() {
+        val a = s.copy(cargas = mapOf("X#1" to "12,5", "X#0" to "10", "X#2" to "99", "Y#0" to "20"),
+            feitos = listOf("X#1", "Y#0", "X#0"), reps = mapOf("X#0" to "8"))
+        val b = a.copy(inicio = inicio + 86400000, feitos = listOf("X#1"))
+        val registros = registrosExercicio("X", listOf(b, a),
+            listOf(HistItem(1, 2, null, listOf(7.0)), HistItem(1, 3, "05/06", listOf(9.0))))
+        assertEquals(listOf("T1 · M2", "05/06", "10/06", "11/06"), registros.map { it.rotulo })
+        assertTrue(registros[2].titulo.contains("10/06/2025"))
+        assertEquals(listOf(SerieRegistrada(1, 10.0, 8), SerieRegistrada(2, 12.5)), registros[2].series)
+        assertEquals(listOf(SerieRegistrada(2, 12.5)), registros.last().series)
+    }
+
+    @Test fun inicioECalendarioNaoConsultamMedidasDoRelogio() {
+        val todos = RecursoMi.entries.toSet()
+        for (tela in listOf(Tela.Home, Tela.Calendario, Tela.Detalhe(1))) {
+            assertEquals(setOf(RecursoMi.CARDIO), recursosDaTela(tela, todos))
+            assertTrue(recursosDaTela(tela, setOf(RecursoMi.SONO)).isEmpty())
+        }
+        assertTrue(recursosDaTela(Tela.Progresso, todos).isEmpty())
+        for (r in todos - RecursoMi.CARDIO) {
+            assertEquals(setOf(r), recursosDaTela(Tela.Progresso, todos, r))
+            assertTrue(recursosDaTela(Tela.Progresso, todos - r, r).isEmpty())
+        }
+    }
+
     @get:Rule val raiz = TemporaryFolder()
     private val hoje = LocalDate.of(2025, 6, 10)
     private val inicio = hoje.atTime(10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

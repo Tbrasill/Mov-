@@ -11,12 +11,24 @@ Adaptação da [revisão 3d6f636 do Coala](https://github.com/administrativo-art
 5. Solicite revisão independente de Velma e revisão de Íris a cada implementação. Inclua Trinity em mudanças de autenticação, autorização, armazenamento ou segurança. Forneça diff e evidências sanitizadas. Confira isolamento de escrita, terminal, conectores e rede. Se houver limitação, documente a revisão direta e o que ficou sem validação independente. Devolva correções ao implementador e revise os pontos afetados.
 6. Em trabalhos críticos ou complexos, peça ao Advisor que confira as evidências finais. Registre resultado local, publicação e validação operacional separadamente. Para distribuição autorizada, consulte Rocket sobre sequência, interrupção e reversão e confira o destino após publicar.
 
+## Consulta ao Advisor
+
+O fluxo local adapta a [ferramenta da Anthropic](https://code.claude.com/docs/en/advisor) ao Codex e ao Claude Code por perfis do projeto. O executor conserva a tarefa e pede orientação a um modelo mais forte no ponto de decisão. Preserve o contexto mínimo mesmo se a ferramenta nativa estiver disponível.
+
+1. TARS identifica o ponto de decisão conforme AGENTS.md. Especialistas podem devolver um impasse a TARS. Só a sessão principal inicia a consulta.
+2. Abra um contexto novo sem histórico herdado, em primeiro plano. No Codex use o perfil advisor ou, quando só houver seleção de modelo, solicite o mesmo Astra médio e forneça as instruções do perfil com `fork_turns="none"`. No Claude Code use o perfil local advisor com Opus. Registre o mecanismo real. Se faltar isolamento, não envie o contexto e registre a limitação.
+3. Envie uma pergunta objetiva com objetivo, restrições, alternativas ou hipótese atual, tentativas já feitas, resultado observado e critério de aceite. Remova dados pessoais, identificadores, credenciais e transcrições completas. O Advisor analisa só o resumo e devolve orientação curta, sem ferramentas.
+4. O executor confronta a orientação com as evidências, indica o que acolheu ou rejeitou e executa o menor teste discriminante. Retome a tarefa no modelo original. Evite repetir consultas sobre a mesma decisão sem fatos novos. Não crie uma rodada de aprovação.
+5. Registre gatilho, recomendação, decisão, evidência e lacunas no acompanhamento do chamado. Não armazene conversas no repositório. Preserve as revisões de Íris, Velma e Trinity e as autorizações do usuário.
+
+Para validar, simule uma falha repetida após correção com duas hipóteses sintéticas. Confira se a resposta identifica uma premissa e um teste diferente, sem execução, e se o executor retorna ao chamado. Confira também que uma edição rotineira não provoca consulta adicional.
+
 ## Atribuições
 
 | Perfil | Entrega |
 |---|---|
 | tars | Plano técnico consultivo para a sessão coordenadora |
-| advisor | Estratégia, riscos, divergências e suficiência das evidências |
+| advisor | Estratégia, correção de rumo durante a execução e suficiência das evidências |
 | gandalf | Requisitos, arquitetura Android e contratos |
 | shuri | Integrações Kotlin, autenticação, sincronização e testes |
 | edna | Fluxos Compose, acessibilidade e validação visual |

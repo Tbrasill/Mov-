@@ -1,5 +1,8 @@
 package br.com.tiago.treino
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,70 +21,104 @@ private fun horaMi(ms: Long) = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 internal fun LinhaCardioMi(c: Aerobico) {
-    val dados = LocalMi.current
     Column(Modifier.fillMaxWidth().background(Cartao2, RoundedCornerShape(16.dp)).padding(14.dp)) {
         Text("${c.tipo} · ${duracao(c.minutos)}", fontWeight = FontWeight.SemiBold)
         Text("Mi Fitness · ${horaMi(c.periodo.inicio)} – ${horaMi(c.periodo.fim)}", style = MaterialTheme.typography.bodySmall)
         if (c.sessaoId != null) Text("Vínculo estimado pelo horário", style = MaterialTheme.typography.bodySmall)
-        if (dados.medidas.containsKey(janelaDia(c.periodo.inicio))) {
-            dados.medidas[c.periodo].orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
     }
 }
 
 @Composable
-internal fun PainelDiaMi(quando: Long = System.currentTimeMillis(), inicio: Boolean = false) {
+internal fun ResumoCardioMi(hoje: String) {
     val dados = LocalMi.current
-    val janela = janelaDia(quando)
-    val dias = dados.medidas.keys.filter { it == janelaDia(it.inicio) }.sortedByDescending { it.inicio }
-    val aviso = dados.aviso
-    if (aviso != null) Text(aviso, style = MaterialTheme.typography.bodySmall)
-    if (dados.ativos.isEmpty() || janela !in dias) return
-    val comSono = RecursoMi.SONO in dados.ativos
-    val comMedidas = dados.medidas[janela].orEmpty().isNotEmpty()
-    if (!inicio && !comSono && !comMedidas) return
-    var historico by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(20.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (!dados.cardioSelecionado) return
+    Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Mi Fitness", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Cardio · Mi Fitness", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButton(onClick = dados.atualizar) { Text("Atualizar") }
         }
-        if (inicio && RecursoMi.CARDIO in dados.ativos) {
-            val ultima = dados.atividades.maxByOrNull { it.periodo.inicio }
-            Text(if (ultima == null) "Sem cardio adicional nos últimos 7 dias."
-                else "Último cardio · ${diaLocal(ultima.periodo.inicio).format(DateTimeFormatter.ofPattern("dd/MM"))} · ${ultima.tipo} · ${duracao(ultima.minutos)}")
+        val ultima = dados.atividades.maxByOrNull { it.periodo.inicio }
+        val legenda = when {
+            dados.aviso != null -> dados.aviso
+            dados.coberturaCardio == null -> "Consultando…"
+            ultima == null -> "Sem cardio adicional nos últimos 7 dias."
+            ultima.dia != hoje -> "Último · ${diaLocal(ultima.periodo.inicio).format(DateTimeFormatter.ofPattern("dd/MM"))} · ${ultima.tipo} · ${duracao(ultima.minutos)}"
+            else -> null
         }
-        if (comMedidas || comSono) {
-            for (dia in if (historico) dias else listOf(janela)) {
-                HorizontalDivider()
-                Text(diaLocal(dia.inicio).format(DateTimeFormatter.ofPattern("dd/MM")), color = Suave)
-                if (comSono) {
-                    val sessoes = dados.sono.filter { it.fim in dia.inicio until dia.fim }
-                    if (sessoes.isEmpty()) Text("Sono · Sem registro")
-                    sessoes.forEach {
-                        Text("Sessão de sono · ${duracao(((it.fim - it.inicio) / 60_000).toInt())}", fontWeight = FontWeight.SemiBold)
-                        Text("${horaMi(it.inicio)} – ${horaMi(it.fim)} · Data do despertar", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                dados.medidas[dia].orEmpty().forEach { Text(it) }
-            }
-            if (inicio) TextButton(onClick = { historico = !historico }) {
-                Text(if (historico) "Mostrar só hoje" else "Ver últimos 7 dias")
-            }
-        }
+        legenda?.let { Text(it, Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall) }
     }
 }
 
 @Composable
-internal fun MedidasTreinoMi(s: Sessao) {
-    val dados = LocalMi.current
-    val periodo = s.periodoMi()
-    val linhas = dados.medidas[periodo].orEmpty()
-    dados.aviso?.let { Text(it) }
-    if (linhas.isEmpty()) return
-    Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(16.dp)).padding(16.dp)) {
-        Text("Mi Fitness · Horário do treino", fontWeight = FontWeight.Bold)
-        linhas.forEach { Text(it) }
+internal fun RelogioTela(vm: TreinoViewModel, recursos: Set<RecursoMi>) {
+    var metrica by remember(recursos) { mutableStateOf<RecursoMi?>(null) }
+    val escolha = metrica
+    if (escolha == null) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 110.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Mi Fitness · Últimos 7 dias", color = Suave)
+            for (opcao in recursos) {
+                FilledTonalButton(onClick = { metrica = opcao }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Cartao, contentColor = Texto)) {
+                    Text(opcao.titulo, Modifier.weight(1f).padding(vertical = 8.dp))
+                    Text("›")
+                }
+            }
+        }
+        return
+    }
+    BackHandler { metrica = null }
+    val hoje = diaLocal(System.currentTimeMillis())
+    val treinos = remember(vm.estado.sessoes, hoje) {
+        vm.estado.sessoes.filter { it.periodoMi() != null && diaLocal(it.inicio) in hoje.minusDays(6)..hoje }
+            .sortedByDescending { it.inicio }
+    }
+    var id by remember(escolha) { mutableStateOf<Long?>(null) }
+    val treino = treinos.find { it.id == id }
+    if (id != null && treino == null) {
+        TextButton(onClick = { id = null }) { Text("Treino indisponível · Ver últimos 7 dias") }
+        return
+    }
+    val dados = dadosDoRelogio(vm, Tela.Progresso, escolha, treino)
+    val data = DateTimeFormatter.ofPattern("dd/MM")
+    fun rotulo(s: Sessao) = "Treino ${s.letra} · ${diaLocal(s.inicio).format(data)} · ${horaMi(s.inicio)}"
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = 110.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { metrica = null }) { Text("‹ Indicadores") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = dados.atualizar) { Text("Atualizar") }
+        }
+        Text(escolha.titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (escolha != RecursoMi.SONO && treinos.isNotEmpty()) {
+            var aberto by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { aberto = true }) { Text((treino?.let { rotulo(it) } ?: "Últimos 7 dias") + " ▾") }
+                DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+                    DropdownMenuItem(text = { Text("Últimos 7 dias") }, onClick = { id = null; aberto = false })
+                    treinos.forEach { s ->
+                        DropdownMenuItem(text = { Text(rotulo(s)) }, onClick = { id = s.id; aberto = false })
+                    }
+                }
+            }
+        }
+        dados.aviso?.let { Text(it) }
+        if (dados.ativos.isEmpty() && dados.aviso == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (escolha !in dados.ativos) return@Column
+        if (escolha == RecursoMi.SONO) Text("Sessões por data de despertar", color = Suave)
+        for ((dia, linhas) in dados.medidas.entries.sortedByDescending { it.key.inicio }) {
+            Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(16.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(if (treino != null) "Durante o treino" else diaLocal(dia.inicio).format(data), color = Suave)
+                if (escolha == RecursoMi.SONO) {
+                    val sessoes = dados.sono.filter { it.fim in dia.inicio until dia.fim }
+                    if (sessoes.isEmpty()) Text("Sem registro")
+                    sessoes.forEach {
+                        Text("${horaMi(it.inicio)} – ${horaMi(it.fim)} · ${duracao(((it.fim - it.inicio) / 60_000).toInt())}", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                linhas.forEach { Text(it, fontWeight = FontWeight.SemiBold) }
+            }
+        }
     }
 }
