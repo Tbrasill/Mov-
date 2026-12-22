@@ -1,6 +1,7 @@
 ---
 name: lgpd
 model: sonnet
+effort: medium
 description: "Íris, revisão de privacidade e LGPD em toda implementação do Movê. Avalia riscos aos titulares e alterações documentais."
 tools: Read, Glob, Grep, WebSearch, WebFetch
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit, Bash, Edit, Write
