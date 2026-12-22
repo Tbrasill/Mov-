@@ -5,6 +5,10 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,6 +17,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -20,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal class ControleAlimentar(private val arquivo: ArquivoAlimentar, private val scope: CoroutineScope) {
@@ -82,17 +92,31 @@ private fun TreinoViewModel.rotulo(chave: String) =
     }
 
 @Composable
-internal fun AtalhosDia(vm: TreinoViewModel, c: ControleAlimentar, abrir: () -> Unit) {
+internal fun AtalhosDia(vm: TreinoViewModel, c: ControleAlimentar, ir: (Tela) -> Unit) {
     var escolher by remember { mutableStateOf(false) }
+    val emAndamento = vm.estado.atual?.takeIf { diaIso(it.inicio) == c.dia }
+    val registrado = vm.estado.sessaoRegistradaNoDia(c.dia)
+    val acaoTreino = when {
+        emAndamento != null -> "Continuar treino"
+        registrado != null -> "Ver treino registrado"
+        else -> "Trocar ou marcar descanso"
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        listOf("Treinos", "Alimentação").forEachIndexed { i, nome ->
+        listOf("Treino de hoje", "Alimentação").forEachIndexed { i, nome ->
             Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp))
                 .background(if (i == 0) Cartao else Color(0xFFFFE9DE))
-                .clickable { if (i == 0) escolher = true else abrir() }.padding(15.dp),
+                .clickable {
+                    when {
+                        i != 0 -> ir(Tela.Alimentacao)
+                        emAndamento != null -> ir(Tela.Sessao(emAndamento.letra))
+                        registrado != null -> ir(Tela.Detalhe(registrado.id, Tela.Home))
+                        else -> escolher = true
+                    }
+                }.padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Image(painterResource(if (i == 0) R.drawable.move_treinos else R.drawable.move_alimentacao), null, Modifier.size(21.dp))
                 Text(nome, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(if (i == 0) "Ficha atual" else "Diário e receitas", fontSize = 13.sp)
+                Text(if (i == 0) acaoTreino else "Diário e receitas", fontSize = 13.sp)
             }
         }
     }
@@ -109,7 +133,12 @@ private fun EscolherTreino(vm: TreinoViewModel, c: ControleAlimentar, fechar: ()
                 dados == null -> Text(c.erro ?: "Carregando…")
                 c.escolhaHoje(vm) == null -> Text("O treino em andamento ou já registrado define a dieta de hoje.")
                 else -> {
-                    Text("Apenas as refeições pendentes mudam. A escolha vale hoje, neste aparelho.")
+                    Text("A escolha vale só hoje, neste aparelho. A sequência da ficha e as refeições registradas são preservadas.")
+                    if (dados.dataEscolha == c.dia) {
+                        TextButton(enabled = !c.ocupado, onClick = {
+                            c.salvar(dados.removerEscolhaDoDia(c.dia), fechar)
+                        }) { Text("Remover escolha de hoje") }
+                    }
                     (vm.estado.sequencia + REPOUSO).distinct().forEach { chave ->
                         TextButton(enabled = !c.ocupado, onClick = {
                             c.salvar(dados.copy(dataEscolha = c.dia, escolha = chave)) {
@@ -178,6 +207,154 @@ private fun Totais(itens: List<Ingrediente>) {
 
 private fun List<Porcao>.componentes() = flatMap { it.ingredientes() }
 private fun List<Porcao>.resumo() = joinToString("\n") { it.descricao() ?: (it.prato.nome + " · " + it.g.br() + " g") }
+
+private val pessego = Color(0xFFFFE9DE)
+private val textoSecundario = Color(0xFF625248)
+private val formatoCalorias = DecimalFormat("#,##0.#", DecimalFormatSymbols(Locale.forLanguageTag("pt-BR")))
+
+private fun List<Porcao>.energia(): String? {
+    val energia = calcular(componentes()).first()
+    return energia.valor?.let { (if (energia.parcial) "≈ " else "") + formatoCalorias.format(it) }
+}
+
+private fun numeroRefeicoes(total: Int) = if (total == 1) "1 refeição" else "$total refeições"
+
+
+@Composable
+private fun TituloComida(titulo: String, contexto: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        contexto?.let { Text(it, color = textoSecundario, fontSize = 13.sp) }
+        Text(titulo, fontSize = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+    }
+}
+
+@Composable
+private fun BaseRefeicao(
+    faixa: String,
+    detalhe: String,
+    acao: String,
+    destaque: Boolean = false,
+    tocar: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (destaque) pessego else Cartao)
+            .clickable(role = Role.Button, onClickLabel = acao, onClick = tocar)
+            .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Image(painterResource(iconesRefeicao.getValue(faixa)), null, Modifier.size(28.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(faixa, fontWeight = FontWeight.Bold)
+            if (detalhe.isNotEmpty()) Text(detalhe, color = textoSecundario, fontSize = 13.sp)
+        }
+        if (destaque) Text("Registrar", fontWeight = FontWeight.Bold, color = tinta, fontSize = 13.sp)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = textoSecundario)
+    }
+}
+
+@Composable
+private fun ResumoHoje(previsto: Cardapio, feito: Cardapio, faixas: List<String>) {
+    val consumido = if (feito.isEmpty()) "0" else feito.values.flatten().energia() ?: "—"
+    val meta = previsto.values.flatten().energia()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF252422)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Consumido", Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold)
+            Text("${feito.size} de ${numeroRefeicoes(faixas.size)}", color = Color(0xFFF1E4CE), fontSize = 13.sp)
+        }
+        Text("$consumido kcal", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(
+            when {
+                meta != null -> "de $meta kcal previstas"
+                previsto.isEmpty() -> "Sem plano previsto"
+                else -> "Energia prevista indisponível"
+            },
+            color = Color(0xFFF1E4CE), fontSize = 13.sp,
+        )
+        if (faixas.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            faixas.forEach { faixa ->
+                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp))
+                    .background(if (faixa in feito) Color(0xFFFF782F) else Color(0xFF645750)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartaoPlano(titulo: String, contexto: String, itens: Cardapio, icone: Int, tocar: () -> Unit) {
+    val energia = itens.values.flatten().energia()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao)
+            .clickable(role = Role.Button, onClickLabel = "Consultar plano", onClick = tocar).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(icone), null, Modifier.size(28.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = textoSecundario)
+        }
+        Text(titulo, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(contexto, color = textoSecundario, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(energia?.let { "$it kcal/dia" } ?: "Energia indisponível", Modifier.weight(1f), color = tinta, fontWeight = FontWeight.Bold)
+            Text(numeroRefeicoes(itens.size), color = textoSecundario, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun NutrientesGuia(itens: List<Ingrediente>) {
+    val valores = remember(itens) { calcular(itens) }
+    val micros = valores.indices.drop(5).filter { valores[it].valor != null || valores[it].traco }
+    var expandido by remember { mutableStateOf(false) }
+    fun numero(i: Int): String {
+        val t = valores[i]
+        val v = t.valor
+        val unidade = when (i) { 0 -> "kcal"; in 1..4 -> "g"; else -> "mg" }
+        val numero = when {
+            v == null -> if (t.traco) "Traços" else "Sem dado"
+            v > 0 && v < 0.01 -> "<0,01 $unidade"
+            else -> "${v.br()} $unidade"
+        }
+        return numero + (if (v != null && t.traco) " + traços" else "") +
+            (if (t.parcial && (v != null || t.traco)) " *" else "")
+    }
+    Bloco {
+        Text(numero(0), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Energia", color = textoSecundario, fontSize = 13.sp)
+        for (inicio in listOf(1, 3)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (i in inicio..inicio + 1) Column(Modifier.weight(1f)) {
+                    Text(numero(i), fontWeight = FontWeight.SemiBold)
+                    Text(nutrientes[i], color = textoSecundario, fontSize = 13.sp)
+                }
+            }
+        }
+        if (micros.isEmpty()) {
+            Text("Micronutrientes sem dados", color = textoSecundario, fontSize = 13.sp)
+        } else {
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (expandido) "Recolher" else "Expandir") {
+                    expandido = !expandido
+                }.heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Micronutrientes estimados", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                Icon(if (expandido) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+            }
+            if (expandido) micros.forEach { i ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(nutrientes[i], Modifier.weight(1f))
+                    Text(numero(i), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        if (valores.any { it.parcial && (it.valor != null || it.traco) }) Text("* Valor parcial", fontSize = 12.sp)
+    }
+}
 
 @Composable
 private fun Campo(valor: String, titulo: String, numero: Boolean = false, editar: (String) -> Unit) {
@@ -264,14 +441,6 @@ private fun LegendaComida(icone: Int, texto: String) {
     }
 }
 
-private enum class PaginaComida(val titulo: String) {
-    HOJE("Alimentação"), GUIA("Guia alimentar"), RECEITAS("Receitas"), COMPRAS("Compras"),
-    PLANOS("Meus planos"), PLANO("Editar plano"), EDITAR("Planejar refeição"),
-    PREVISAO("Dieta prevista"), CONSULTAR("Refeição prevista"), DIARIO("Refeições de hoje"),
-    COMER("Registrar refeição"), RECEITA("Minha receita"), PREPARO("Preparo"), USAR("Usar no plano"),
-    PRIVACIDADE("Dados e fontes"), NOTAS("Suplementação e medicação"),
-}
-
 @Composable
 internal fun AlimentacaoTela(vm: TreinoViewModel, c: ControleAlimentar, sair: () -> Unit) {
     val contexto = LocalContext.current
@@ -321,7 +490,7 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
     var tentando by remember { mutableStateOf(true) }
     LaunchedEffect(tentando) {
         if (tentando) {
-            remoto = try { withTimeoutOrNull(12000) { vm.planoDiario() } ?: remoto }
+            remoto = try { withTimeoutOrNull(12000) { vm.planoDiario() } }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { null }
             tentando = false
@@ -333,7 +502,8 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
     val previsto = d.planos[atual] ?: padrao
     val feito = d.consumo[dia].orEmpty()
     val chaves = (vm.estado.sequencia + REPOUSO + atual + d.planos.keys).distinct()
-    var tela by remember { mutableStateOf(PaginaComida.HOJE) }
+    var navegacao by remember { mutableStateOf(NavegacaoAlimentar()) }
+    val tela = navegacao.pagina
     var plano by remember { mutableStateOf(atual) }
     var hora by remember { mutableStateOf("") }
     var indice by remember { mutableIntStateOf(-1) }
@@ -342,31 +512,35 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
     val cardapio = if (plano == TODOS_DIAS) padrao else d.planos[plano].orEmpty()
     var ajuste by remember { mutableStateOf<String?>(null) }
     fun horario(h: String) = d.horas[h] ?: geral?.refeicoes?.find { horarios[it.faixa] == h }?.hora.orEmpty()
-    val receita = d.receitas.getOrNull(indice)
-    val abas = PaginaComida.entries.take(4)
-    val aba = when (tela) {
-        PaginaComida.PREVISAO, PaginaComida.CONSULTAR, PaginaComida.NOTAS -> PaginaComida.GUIA
-        PaginaComida.RECEITA, PaginaComida.PREPARO, PaginaComida.USAR -> PaginaComida.RECEITAS
-        PaginaComida.COMPRAS -> tela
-        else -> PaginaComida.HOJE
+    fun horarioHoje(h: String) = if (usaGeral) horario(h) else ""
+    fun horarioPlano(h: String) = if (plano == TODOS_DIAS) horario(h) else ""
+    fun tituloPlano(k: String) = if (k == TODOS_DIAS) geral?.titulo ?: vm.rotulo(k) else vm.rotulo(k)
+    fun contextoPlano(k: String) = when (k) {
+        TODOS_DIAS -> "Treino e descanso"
+        REPOUSO -> "Dias sem treino"
+        else -> "Dias com esta ficha"
     }
+    val rolagemHoje = rememberScrollState()
+    val rolagemGuia = rememberScrollState()
+    val receita = d.receitas.getOrNull(indice)
+    fun ir(destino: PaginaComida) { navegacao = navegacao.entrar(destino) }
+    fun abrirRegistro(faixa: String) {
+        hora = faixa
+        plano = if (usaGeral) TODOS_DIAS else atual
+        ir(PaginaComida.COMER)
+    }
+    fun abrirPlano(chave: String) {
+        plano = chave
+        ir(PaginaComida.PREVISAO)
+    }
+    fun substituir(destino: PaginaComida) { navegacao = navegacao.substituir(destino) }
     fun voltar() {
         if (c.ocupado) return
-        tela = when (tela) {
-            PaginaComida.HOJE -> return sair()
-            PaginaComida.CONSULTAR -> PaginaComida.PREVISAO
-            PaginaComida.EDITAR -> PaginaComida.PLANO
-            PaginaComida.PLANO -> PaginaComida.PLANOS
-            PaginaComida.COMER -> PaginaComida.DIARIO
-            PaginaComida.PREPARO, PaginaComida.RECEITA -> PaginaComida.RECEITAS
-            PaginaComida.USAR -> PaginaComida.PREPARO
-            PaginaComida.PREVISAO, PaginaComida.NOTAS -> PaginaComida.GUIA
-            else -> PaginaComida.HOJE
-        }
+        navegacao = navegacao.voltar() ?: return sair()
     }
-    fun atualizarPlano(itens: List<Porcao>, momento: String, fim: PaginaComida) {
+    fun atualizarPlano(itens: List<Porcao>, momento: String, concluir: () -> Unit) {
         val novo = cardapio.alterar(momento, itens)
-        c.salvar(d.copy(planos = if (novo.isEmpty()) d.planos - plano else d.planos + (plano to novo))) { tela = fim }
+        c.salvar(d.copy(planos = if (novo.isEmpty()) d.planos - plano else d.planos + (plano to novo)), concluir)
     }
     BackHandler { voltar() }
     ajuste?.let { h ->
@@ -387,15 +561,21 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
         text = { Text("Remove receitas, planos locais, compras e registros deste aparelho. O plano da conta e o cache do Firebase permanecem. A ação não pode ser desfeita.") },
         confirmButton = { TextButton(onClick = {
             apagar = false
-            c.salvar(null) { tela = PaginaComida.HOJE; indice = -1; plano = vm.sugerido; hora = "" }
+            c.salvar(null) { navegacao = NavegacaoAlimentar(); indice = -1; plano = vm.sugerido; hora = "" }
         }) { Text("Apagar") } },
         dismissButton = { TextButton(onClick = { apagar = false }) { Text("Cancelar") } })
     Column(Modifier.fillMaxSize()) {
-        Topo(tela.titulo, ::voltar)
+        val titulo = if (tela == PaginaComida.COMER && hora in feito) "Refeição registrada" else tela.titulo
+        Topo(titulo, ::voltar)
         if (c.ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
         c.erro?.let { Text(it, Modifier.padding(12.dp), color = tinta) }
         key(tela, plano.takeIf { tela != PaginaComida.USAR }, hora) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            val rolagem = when (tela) {
+                PaginaComida.HOJE -> rolagemHoje
+                PaginaComida.GUIA -> rolagemGuia
+                else -> rememberScrollState()
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rolagem).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tela == PaginaComida.HOJE || tela == PaginaComida.GUIA) {
                     if (tentando) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -405,106 +585,149 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                         }
                     }
                 }
-                when (tela) {
+                val consulta = tela == PaginaComida.PREVISAO || tela == PaginaComida.CONSULTAR
+                val atualizandoConsulta = consulta && plano == TODOS_DIAS && tentando
+                val consultaIndisponivel = consulta && (
+                    cardapio.isEmpty() || (tela == PaginaComida.CONSULTAR && cardapio[hora].isNullOrEmpty())
+                )
+                if (atualizandoConsulta) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Buscando o plano da conta…")
+                } else if (consultaIndisponivel) {
+                    Text(if (tela == PaginaComida.CONSULTAR && cardapio.isNotEmpty()) "Esta refeição não está mais disponível." else "Plano indisponível.")
+                    TextButton(onClick = ::voltar) { Text("Voltar") }
+                } else when (tela) {
                     PaginaComida.HOJE -> {
-                        Linha(vm.rotulo(atual), if (usaGeral) "Plano diário · Treino e descanso" else "Dieta de hoje · Treino e descanso") { treino = true }
-                        if (usaGeral) {
-                            Linha(geral.titulo, "Previsto · ${geral.kcal} kcal · Água ${(geral.aguaMl / 1000.0).br()} L", R.drawable.move_alimentacao_guia_alimentar) {
-                                tela = PaginaComida.GUIA
+                        val local = Locale.forLanguageTag("pt-BR")
+                        val data = remember(dia) {
+                            LocalDate.parse(dia).format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", local))
+                                .replaceFirstChar { it.titlecase(local) }
+                        }
+                        val faixas = refeicoesOrdenadas(previsto.keys + feito.keys, ::horarioHoje)
+                        val proxima = faixas.firstOrNull { it in previsto && it !in feito }
+                        TituloComida("Hoje", data)
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pessego)
+                                .clickable(enabled = !c.ocupado, role = Role.Button, onClickLabel = "Escolher treino de hoje") { treino = true }
+                                .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val icone = if (atual == REPOUSO) R.drawable.move_treino_descanso else R.drawable.move_treinos
+                            Image(painterResource(icone), null, Modifier.size(22.dp))
+                            Text(vm.rotulo(atual), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                            Icon(Icons.Filled.KeyboardArrowDown, null, tint = textoSecundario)
+                        }
+                        ResumoHoje(previsto, feito, faixas)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text("Refeições", Modifier.weight(1f).semantics { heading() }, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            if (previsto.isNotEmpty()) TextButton(onClick = { abrirPlano(if (usaGeral) TODOS_DIAS else atual) }) {
+                                Text("Ver plano do dia")
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
                             }
                         }
-                        Bloco {
-                            Text("Consumido hoje", fontWeight = FontWeight.Bold)
-                            if (feito.isEmpty()) Text("Nenhuma refeição registrada.")
-                            else Totais(feito.values.flatten().componentes())
+                        for (h in faixas) {
+                            val registrado = h in feito
+                            val detalhe = listOfNotNull(
+                                horarioHoje(h).takeIf { it.isNotBlank() },
+                                (feito[h] ?: previsto[h]).orEmpty().energia()?.let { "$it kcal" },
+                                if (registrado) "Registrado" else "Pendente",
+                            ).joinToString(" · ")
+                            BaseRefeicao(h, detalhe, if (registrado) "Ver registro" else "Registrar refeição", h == proxima) {
+                                abrirRegistro(h)
+                            }
                         }
-                        val total = (previsto.keys + feito.keys).size
-                        val resumo = when {
-                            total == 0 -> "Registrar uma refeição avulsa"
-                            total == 1 -> if (feito.isEmpty()) "1 refeição pendente" else "1 refeição registrada"
-                            else -> "${feito.size} de $total refeições registradas"
-                        }
-                        Linha("Ver refeições", resumo, R.drawable.move_alimentacao_garfo_e_faca) { tela = PaginaComida.DIARIO }
                         if (previsto.isEmpty() && !tentando) Text("Monte seu plano para este dia ou registre uma refeição avulsa.")
-                        Linha("Meus planos", "Montar ou editar por treino e descanso") { tela = PaginaComida.PLANOS }
-                        Text("O plano da conta vem do Firebase. O diário, as receitas e os ajustes ficam neste aparelho.", fontSize = 12.sp)
-                        TextButton(onClick = { tela = PaginaComida.PRIVACIDADE }) { Text("Dados, exclusão e fonte nutricional") }
-                    }
-                    PaginaComida.GUIA, PaginaComida.PLANOS -> {
-                        val consulta = tela == PaginaComida.GUIA
-                        if (!consulta) Text("Um plano específico substitui o plano diário inteiro nos dias vinculados. Ao remover a última refeição, volta a valer o plano diário.")
-                        if (consulta && geral != null) {
-                            Bloco {
-                                Linha(geral.titulo, "Todos os dias · ${geral.refeicoes.size} refeições · Água ${(geral.aguaMl / 1000.0).br()} L") {
-                                    plano = TODOS_DIAS
-                                    tela = PaginaComida.PREVISAO
-                                }
-                                Text("Valores informados no plano")
-                                Totais(padrao.values.flatten().componentes())
-                                geral.refeicoes.forEachIndexed { i, r ->
-                                    val percentual = if (geral.kcal > 0) String.format(Locale.forLanguageTag("pt-BR"), "%.1f%%", r.macros[0] * 100.0 / geral.kcal) else "—"
-                                    val h = horarios[r.faixa]
-                                    Linha("${i+1} · ${horario(h)} · $h", "${r.macros[0]} kcal · $percentual", iconesRefeicao[h]) {
-                                        plano = TODOS_DIAS
-                                        hora = h
-                                        tela = PaginaComida.CONSULTAR
-                                    }
-                                }
-                            }
-                            if (geral.temNotas) Linha("Suplementação e medicação", "Consultar online") { tela = PaginaComida.NOTAS }
+                        Linha("Refeição avulsa e horários", "Ver todas as faixas", R.drawable.move_alimentacao_garfo_e_faca) {
+                            ir(PaginaComida.DIARIO)
                         }
-                        if (consulta && d.planos.isEmpty() && geral == null && !tentando) Text("Sem planos locais. Use Hoje → Meus planos.")
+                        Linha("Meus planos", "Montar ou editar por treino e descanso") { ir(PaginaComida.PLANOS) }
+                        TextButton(onClick = { ir(PaginaComida.PRIVACIDADE) }) { Text("Dados, exclusão e fonte nutricional") }
+                    }
+                    PaginaComida.GUIA -> {
+                        TituloComida("Seus planos")
+                        if (geral != null) {
+                            CartaoPlano(geral.titulo, contextoPlano(TODOS_DIAS), padrao, R.drawable.move_alimentacao_guia_alimentar) {
+                                abrirPlano(TODOS_DIAS)
+                            }
+                        }
                         for (k in chaves) {
-                            val lista = d.planos[k].orEmpty()
-                            if (consulta && lista.isEmpty()) continue
-                            Bloco {
-                                val detalhe = when (lista.size) {
-                                    0 -> "Criar plano"
-                                    1 -> "1 refeição"
-                                    else -> "${lista.size} refeições"
-                                }
-                                Linha(vm.rotulo(k), detalhe) {
-                                    plano = k
-                                    tela = if (consulta) PaginaComida.PREVISAO else PaginaComida.PLANO
-                                }
-                                if (consulta) Totais(lista.values.flatten().componentes())
+                            val itens = d.planos[k].orEmpty()
+                            if (itens.isEmpty() || k == TODOS_DIAS) continue
+                            val icone = if (k == REPOUSO) R.drawable.move_treino_descanso else R.drawable.move_treinos
+                            CartaoPlano(tituloPlano(k), contextoPlano(k), itens, icone) { abrirPlano(k) }
+                        }
+                        if (d.planos.isEmpty() && geral == null && !tentando) Text("Sem planos locais. Use Hoje → Meus planos.")
+                    }
+                    PaginaComida.PLANOS -> {
+                        Text("Um plano específico substitui o plano diário inteiro nos dias vinculados. Ao remover a última refeição, volta a valer o plano diário.")
+                        for (k in chaves) {
+                            val itens = d.planos[k].orEmpty()
+                            Linha(vm.rotulo(k), if (itens.isEmpty()) "Criar plano" else numeroRefeicoes(itens.size)) {
+                                plano = k
+                                ir(PaginaComida.PLANO)
                             }
                         }
                     }
-                    PaginaComida.DIARIO, PaginaComida.PREVISAO, PaginaComida.PLANO -> {
-                        val hoje = tela == PaginaComida.DIARIO
-                        val consulta = tela == PaginaComida.PREVISAO
-                        Text(vm.rotulo(if (hoje) atual else plano), fontWeight = FontWeight.Bold)
-                        if (hoje && tentando && atual !in d.planos) Text("Buscando o plano da conta…", fontSize = 13.sp)
-                        if (hoje && feito.isNotEmpty()) Text("As refeições registradas mantêm os itens originais mesmo se o treino mudar.", fontSize = 13.sp)
-                        for (h in horarios) {
-                            val lista = if (hoje) feito[h] ?: previsto[h] else cardapio[h]
-                            if (consulta && lista == null) continue
-                            val exibeHora = ((hoje && usaGeral) || (consulta && plano == TODOS_DIAS)) && horario(h).isNotBlank()
-                            val rotulo = (if (hoje && h in feito) "✓ " else "") + (if (exibeHora) horario(h) + " · " else "") + h
-                            Linha(rotulo, lista?.resumo() ?: "Adicionar itens", iconesRefeicao[h]) {
+                    PaginaComida.PREVISAO -> {
+                        TituloComida(tituloPlano(plano))
+                        val agua = geral?.takeIf { plano == TODOS_DIAS }?.let { "Água ${(it.aguaMl / 1000.0).br()} L" }
+                        Text(listOfNotNull(contextoPlano(plano), numeroRefeicoes(cardapio.size), agua).joinToString(" · "), color = textoSecundario)
+                        Text("Resumo diário", Modifier.semantics { heading() }, fontWeight = FontWeight.Bold)
+                        NutrientesGuia(cardapio.values.flatten().componentes())
+                        Text("Cardápio", Modifier.semantics { heading() }, fontWeight = FontWeight.Bold)
+                        for (h in refeicoesOrdenadas(cardapio.keys, ::horarioPlano)) {
+                            val detalhe = listOfNotNull(
+                                horarioPlano(h).takeIf { it.isNotBlank() },
+                                cardapio[h].orEmpty().energia()?.let { "$it kcal" },
+                            ).joinToString(" · ")
+                            BaseRefeicao(h, detalhe, "Consultar refeição") {
                                 hora = h
-                                if (hoje) plano = if (usaGeral) TODOS_DIAS else atual
-                                tela = when {
-                                    hoje -> PaginaComida.COMER
-                                    consulta -> PaginaComida.CONSULTAR
-                                    else -> PaginaComida.EDITAR
-                                }
+                                ir(PaginaComida.CONSULTAR)
                             }
-                            if (exibeHora && hoje) TextButton(onClick = { ajuste = h }) { Text("Ajustar horário") }
+                        }
+                        if (plano == TODOS_DIAS && geral?.temNotas == true) {
+                            Linha("Suplementação e medicação", "Consultar online") { ir(PaginaComida.NOTAS) }
+                        }
+                    }
+                    PaginaComida.DIARIO -> {
+                        Text(vm.rotulo(atual), fontWeight = FontWeight.Bold)
+                        if (tentando && atual !in d.planos) Text("Buscando o plano da conta…", fontSize = 13.sp)
+                        if (feito.isNotEmpty()) Text("As refeições registradas mantêm os itens originais mesmo se o treino mudar.", fontSize = 13.sp)
+                        for (h in horarios) {
+                            val horario = horarioHoje(h)
+                            val rotulo = (if (h in feito) "✓ " else "") + (if (horario.isNotBlank()) "$horario · " else "") + h
+                            Linha(rotulo, (feito[h] ?: previsto[h])?.resumo() ?: "Adicionar itens", iconesRefeicao[h]) {
+                                abrirRegistro(h)
+                            }
+                            if (horario.isNotBlank()) TextButton(onClick = { ajuste = h }) { Text("Ajustar horário de $h") }
+                        }
+                    }
+                    PaginaComida.PLANO -> {
+                        Text(vm.rotulo(plano), fontWeight = FontWeight.Bold)
+                        for (h in horarios) {
+                            Linha(h, cardapio[h]?.resumo() ?: "Adicionar itens", iconesRefeicao[h]) {
+                                hora = h
+                                ir(PaginaComida.EDITAR)
+                            }
                         }
                     }
                     PaginaComida.CONSULTAR -> {
                         val itens = cardapio[hora].orEmpty()
-                        Text(hora, fontWeight = FontWeight.Bold)
-                        itens.forEach { p ->
-                            Bloco {
+                        TituloComida(hora, horarioPlano(hora).takeIf { it.isNotBlank() })
+                        Text("Itens e quantidades", Modifier.semantics { heading() }, fontWeight = FontWeight.Bold)
+                        Bloco {
+                            itens.forEach { p ->
                                 Text(p.descricao() ?: "${p.prato.nome} · ${p.g.br()} g")
                                 if (p.prato.passos.isNotEmpty()) p.ingredientes().forEach { Text("${it.nome} · ${it.g.br()} g") }
-                                Totais(p.ingredientes())
                             }
                         }
-                        if (itens.size > 1) Bloco { Text("Total da refeição"); Totais(itens.componentes()) }
+                        Text("Nutrição da refeição", Modifier.semantics { heading() }, fontWeight = FontWeight.Bold)
+                        NutrientesGuia(itens.componentes())
                     }
                     PaginaComida.COMER, PaginaComida.EDITAR -> {
                         val registrar = tela == PaginaComida.COMER
@@ -530,25 +753,30 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                         }
                         if (itens.isNotEmpty()) Bloco { Totais(itens.componentes()) }
                         Button(enabled = !c.ocupado && itens.isNotEmpty(), onClick = {
-                            if (registrar) c.salvar(d.registrar(dia, hora, itens)) { tela = PaginaComida.DIARIO }
-                            else atualizarPlano(itens, hora, PaginaComida.PLANO)
+                            if (registrar) c.salvar(d.registrar(dia, hora, itens), ::voltar)
+                            else atualizarPlano(itens, hora, ::voltar)
                         }) { LegendaComida(if (registrar) R.drawable.move_alimentacao_registrar_consumo else R.drawable.move_alimentacao_guia_alimentar,
                             if (!registrar) "Salvar no plano" else if (hora in feito) "Atualizar registro" else "Marcar como consumido") }
                         if (hora in (if (registrar) feito else cardapio)) TextButton(onClick = {
-                            if (registrar) c.salvar(d.registrar(dia, hora, emptyList())) { tela = PaginaComida.DIARIO }
-                            else atualizarPlano(emptyList(), hora, PaginaComida.PLANO)
+                            if (registrar) c.salvar(d.registrar(dia, hora, emptyList()), ::voltar)
+                            else atualizarPlano(emptyList(), hora, ::voltar)
                         }) { Text(if (registrar) "Desfazer registro" else "Remover refeição do plano") }
                     }
                     PaginaComida.RECEITAS -> {
-                        Button(onClick = { indice = -1; tela = PaginaComida.RECEITA }) { Text("Nova receita") }
+                        Button(onClick = { indice = -1; ir(PaginaComida.RECEITA) }) { Text("Nova receita") }
                         d.receitas.forEachIndexed { i, r ->
-                            Linha(r.nome, "${r.porcoes} porções · ${r.porcao().g.br()} g cada") { indice = i; tela = PaginaComida.PREPARO }
+                            Linha(r.nome, "${r.porcoes} porções · ${r.porcao().g.br()} g cada") { indice = i; ir(PaginaComida.PREPARO) }
                         }
                     }
                     PaginaComida.RECEITA -> EditorReceita(base, receita) { r ->
                         val lista = d.receitas.toMutableList()
                         if (indice < 0) lista.add(r) else lista[indice] = r
-                        c.salvar(d.copy(receitas = lista)) { indice = if (indice < 0) lista.lastIndex else indice; tela = PaginaComida.PREPARO }
+                        c.salvar(d.copy(receitas = lista)) {
+                            if (receita == null) {
+                                indice = lista.lastIndex
+                                substituir(PaginaComida.PREPARO)
+                            } else voltar()
+                        }
                     }
                     PaginaComida.PREPARO -> if (receita != null) {
                         Text(receita.nome, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -558,14 +786,21 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                             LegendaComida(R.drawable.move_alimentacao_modo_de_preparo, "Modo de preparo")
                             receita.passos.forEachIndexed { i, s -> Text("${i+1}. $s") }
                         }
-                        Button(onClick = { plano = atual; tela = PaginaComida.USAR }) { Text("Usar no plano") }
-                        TextButton(onClick = { tela = PaginaComida.RECEITA }) { Text("Editar receita") }
+                        Button(onClick = { plano = atual; ir(PaginaComida.USAR) }) { Text("Usar no plano") }
+                        TextButton(onClick = { ir(PaginaComida.RECEITA) }) { Text("Editar receita") }
                         ResumoReceita(receita)
                     }
                     PaginaComida.USAR -> if (receita != null) {
                         Text(receita.nome)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            chaves.forEach { k -> FilterChip(plano == k, { plano = k }, { Text(vm.rotulo(k)) }) }
+                            chaves.forEach { k ->
+                                FilterChip(
+                                    selected = plano == k,
+                                    onClick = { if (!c.ocupado) plano = k },
+                                    label = { Text(vm.rotulo(k)) },
+                                    enabled = !c.ocupado,
+                                )
+                            }
                         }
                         var peso by remember { mutableStateOf(receita.porcao().g.br()) }
                         Campo(peso, "Quantidade (g)", true) { peso = it }
@@ -574,7 +809,7 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                             Bloco { Totais(Porcao(receita, g).ingredientes()) }
                             Text("Adicionar a uma refeição de ${vm.rotulo(plano)}")
                             horarios.forEach { h -> Linha(h, cardapio[h]?.resumo().orEmpty()) {
-                                atualizarPlano(cardapio[h].orEmpty() + Porcao(receita, g), h, PaginaComida.PLANO)
+                                atualizarPlano(cardapio[h].orEmpty() + Porcao(receita, g), h) { substituir(PaginaComida.PLANO) }
                             } }
                         }
                     }
@@ -619,10 +854,11 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
         }
         Surface(shape = RoundedCornerShape(22.dp), color = Cartao, modifier = Modifier.padding(8.dp)) {
             Row(Modifier.fillMaxWidth()) {
-                abas.forEach { destino ->
+                abasAlimentacao.forEach { destino ->
+                    val selecionada = navegacao.aba == destino
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                        .background(if (aba == destino) Color(0xFFFFE9DE) else Color.Transparent)
-                        .clickable(enabled = !c.ocupado) { tela = destino }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        .background(if (selecionada) Color(0xFFFFE9DE) else Color.Transparent)
+                        .clickable(enabled = !c.ocupado) { navegacao = navegacao.abrirAba(destino) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         val icone = when (destino) {
                             PaginaComida.HOJE -> R.drawable.move_alimentacao_diario_alimentar
                             PaginaComida.GUIA -> R.drawable.move_alimentacao_guia_alimentar
@@ -634,7 +870,7 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                             PaginaComida.HOJE -> "Hoje"
                             PaginaComida.GUIA -> "Guia"
                             else -> destino.titulo
-                        }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (aba == destino) tinta else Texto)
+                        }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (selecionada) tinta else Texto)
                     }
                 }
             }

@@ -11,6 +11,8 @@ Adaptação da [revisão 3d6f636 do Coala](https://github.com/administrativo-art
 5. Solicite revisão independente de Velma e revisão de Íris a cada implementação. Inclua Trinity em mudanças de autenticação, autorização, armazenamento ou segurança. Forneça diff e evidências sanitizadas. Confira isolamento de escrita, terminal, conectores e rede. Se houver limitação, documente a revisão direta e o que ficou sem validação independente. Devolva correções ao implementador e revise os pontos afetados.
 6. Em trabalhos críticos ou complexos, peça ao Advisor que confira as evidências finais. Registre resultado local, publicação e validação operacional separadamente. Para distribuição autorizada, consulte Rocket sobre sequência, interrupção e reversão e confira o destino após publicar.
 
+Em cada implementação, use o [Guia de design do Movê](../design.md) para identificar o impacto na navegação. Para os caminhos afetados, registre origem, ação, destino, retorno pela seta e pelo Android e contexto preservado. Edna define os caminhos, Velma confere a regressão e TARS registra a cobertura e as pendências. Uma mudança em navegação compartilhada inclui a conferência dos fluxos que a reutilizam.
+
 ## Consulta ao Advisor
 
 O fluxo local adapta a [ferramenta da Anthropic](https://code.claude.com/docs/en/advisor) ao Codex e ao Claude Code por perfis do projeto. O executor conserva a tarefa e pede orientação a um modelo mais forte no ponto de decisão. Preserve o contexto mínimo mesmo se a ferramenta nativa estiver disponível.
@@ -34,6 +36,7 @@ Para validar, simule uma falha repetida após correção com duas hipóteses sin
 | edna | Fluxos Compose, acessibilidade e validação visual |
 | r2d2 | Firestore, compatibilidade, migração e reversão |
 | velma | Regressões, testes e evidências independentes |
+| dana-scully | Dana Scully, falhas da IA, evidências da sessão e [evals reproduzíveis](evals.md) |
 | trinity | Segurança, isolamento por conta e permissões |
 | rocket | Versão, assinatura, distribuição e recuperação |
 | lgpd | Íris, riscos aos titulares e manutenção documental |
@@ -42,10 +45,12 @@ Somente Shuri, Edna e R2-D2 recebem escrita local entre os filhos. TARS principa
 
 ## Modelos e revisão de catálogo
 
-Os padrões em `.codex/config.toml` e `.claude/settings.json` seguem a origem. Use `gpt-6-sol` médio ou Sonnet para coordenação, implementação e revisão. Para classificação, formatação ou inventários simples, use `gpt-6-luna` ou Haiku. Volte ao padrão diante de incerteza, impacto relevante ou falha. Registre escolha, motivo e modelo efetivo quando informado. O perfil Advisor fixa `gpt-6.3-astra` médio ou `opus`. Se indisponível, informe a lacuna e preserve a autoria real da análise.
+Os padrões em `.codex/config.toml` e `.claude/settings.json` seguem a origem. Use `gpt-6.2-sol` médio ou Sonnet para coordenação, implementação e revisão. Para classificação, formatação ou inventários simples, selecione explicitamente `gpt-6-luna` médio ou Haiku. Volte ao padrão diante de incerteza, impacto relevante ou falha. Registre escolha, motivo e modelo efetivo quando informado. O perfil Advisor fixa o Astra mais recente compatível em esforço médio ou `opus`. Se indisponível, informe a lacuna e preserve a autoria real da análise.
+
+Toda mensagem, atualização e resposta final começa com agente, modelo efetivo e esforço, nessa ordem. Use metadados da execução, sem inferir o modelo pelo alias, perfil ou configuração. Quando não confirmado, declare “modelo não confirmado” e “esforço não confirmado”. Ao iniciar ou trocar agente/modelo, informe cada agente ativo com esses mesmos dados. Declare modelo e esforço nos perfis regulares para impedir herança implícita; Luna/Haiku são escolhas explícitas para tarefas simples delimitadas. Astra/Opus são exclusivos do Advisor salvo escolha expressa neste chamado.
 
 Compare o catálogo de cada cliente com o último registro abaixo. Ao detectar mudança, inclusive de alias, consulte o Advisor e revise os dois ambientes para todos os papéis. Registre uma entrada datada por novidade com fonte, acesso observado, modelo e esforço por papel, ferramentas, isolamento, qualidade, tempo, custo e retrabalho. Use casos sintéticos equivalentes. Indique manter, trocar, testar ou aguardar, com justificativa e reversão. Para um novo Astra compatível, atualize o identificador do Advisor e valide em nova sessão. Preserve as autorizações para os demais papéis.
 
 ### Registro inicial de 21/12/2026
 
-O catálogo local do Codex inclui Astra 6.3, 6.2 e 6, Sol 6.2, 6.1 e 6, Terra 6.1 e Luna 6 e 5.6. Mantidos os padrões do Coala, inclusive Sol 6 para os papéis regulares. Claude Code usa os aliases Sonnet, Haiku e Opus. A descoberta de um perfil ou alias por uma CLI comprova sua configuração. A execução e a versão efetiva dependem da sessão e da conta.
+O catálogo local do Codex inclui Astra 6.3, 6.2 e 6, Sol 6.2, 6.1 e 6, Terra 6.1 e Luna 6 e 5.6. Para esta revisão, `gpt-6.2-sol` médio foi escolhido como padrão regular e `gpt-6-luna` médio para tarefas simples delimitadas. Claude Code usa os aliases Sonnet, Haiku e Opus; Sonnet é padrão. A descoberta de um perfil ou alias por uma CLI comprova sua configuração. A execução e a versão efetiva dependem da sessão e da conta.

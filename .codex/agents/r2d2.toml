@@ -1,4 +1,6 @@
 name = "r2d2"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 description = "Dados e migrações. Prepara modelo, consultas, índices e scripts seguros."
 sandbox_mode = "workspace-write"
 developer_instructions = """
