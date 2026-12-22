@@ -13,13 +13,16 @@ android {
         applicationId = "br.com.tiago.treino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.5.0"
     }
     buildTypes {
         release {
-            // Uso pessoal: assinado com a chave de debug local para instalar direto no celular.
-            signingConfig = signingConfigs.getByName("debug")
+            // O canal pessoal mantém o certificado instalado. O publicador confere o fingerprint.
+            // Para assinatura externa, gere o APK sem assinatura com -PassinaturaExterna.
+            if (!providers.gradleProperty("assinaturaExterna").isPresent) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = false
         }
     }
@@ -29,6 +32,15 @@ android {
 }
 
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("GHSA-xxph-c9ww-hj94")
+        }
+        implementation("com.google.protobuf:protobuf-javalite:3.25.8") {
+            because("GHSA-735f-pc8j-v9w8")
+        }
+    }
+    testImplementation("junit:junit:4.13.2")
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.biometric:biometric:1.1.0")
@@ -47,4 +59,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("io.coil-kt.coil3:coil-compose:3.1.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.1.0")
+}
+
+// Mantém as versões transitivas distribuídas no APK sob revisão no PR.
+configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
 }

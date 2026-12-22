@@ -2,6 +2,7 @@ package br.com.tiago.treino
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,34 @@ private suspend fun versaoNova(c: Context): Versao? {
     val d = documentoVersao().get(Source.SERVER).await()
     val codigo = d.getLong("versionCode") ?: return null
     if (codigo <= codigoInstalado(c)) return null
-    return Versao(codigo, d.getString("versionName").orEmpty(), d.getLong("partes")?.toInt() ?: return null, d.getString("sha256") ?: return null)
+    val partes = d.getLong("partes") ?: return null
+    val hash = d.getString("sha256") ?: return null
+    if (!metadadosValidos(codigo, partes, hash)) return null
+    return Versao(codigo, d.getString("versionName").orEmpty(), partes.toInt(), hash)
+}
+
+internal fun metadadosValidos(codigo: Long, partes: Long, hash: String): Boolean =
+    codigo in 1L..2_100_000_000L && partes in 1L..256L && hash.matches(Regex("[0-9a-f]{64}"))
+
+@Suppress("DEPRECATION")
+private fun conferirPacote(c: Context, arquivo: File, codigo: Long) {
+    val gerenciador = c.packageManager
+    val flags = if (android.os.Build.VERSION.SDK_INT >= 28) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else PackageManager.GET_SIGNATURES
+    val novo = checkNotNull(gerenciador.getPackageArchiveInfo(arquivo.path, flags))
+    val instalado = gerenciador.getPackageInfo(c.packageName, flags)
+    check(novo.packageName == c.packageName)
+    if (android.os.Build.VERSION.SDK_INT >= 28) {
+        check(novo.longVersionCode == codigo)
+        val assinantes = checkNotNull(novo.signingInfo).apkContentsSigners
+        check(assinantes.isNotEmpty() &&
+            assinantes.toSet() == checkNotNull(instalado.signingInfo).apkContentsSigners.toSet())
+    } else {
+        check(novo.versionCode.toLong() == codigo)
+        val assinantes = checkNotNull(novo.signatures)
+        check(assinantes.isNotEmpty() && assinantes.toSet() == instalado.signatures?.toSet())
+    }
 }
 
 private fun sha256(f: File): String {
@@ -140,9 +168,13 @@ fun ExigirAtualizacao(conteudo: @Composable () -> Unit) {
                 onClick = {
                     escopo.launch {
                         erro = false; progresso = 0f
-                        try { instalar(contexto, baixar(contexto, v) { progresso = it }) }
+                        try {
+                            val arquivo = baixar(contexto, v) { progresso = it }
+                            withContext(Dispatchers.IO) { conferirPacote(contexto, arquivo, v.codigo) }
+                            instalar(contexto, arquivo)
+                        }
                         catch (e: CancellationException) { throw e }
-                        catch (e: Exception) { erro = true; android.util.Log.w("Atualizacao", "Falha ao atualizar", e) }
+                        catch (e: Exception) { erro = true }
                         finally { progresso = null }
                     }
                 },

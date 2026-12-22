@@ -63,6 +63,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -111,15 +113,65 @@ class MainActivity : FragmentActivity() {
             ) {
                 Surface(Modifier.fillMaxSize(), color = Fundo) {
                     val usuario by rememberUsuario()
-                    val depuracao = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                    val conta = usuario
                     when {
-                        depuracao -> App()
-                        // Quem acabou de entrar pela tela de login não precisa desbloquear em seguida.
-                        usuario?.email != CONTA_AUTORIZADA -> { SideEffect { Bloqueio.liberado = true }; LoginTela() }
-                        else -> ExigirAtualizacao { ExigirBiometria { App() } }
+                        conta == null || !conta.email.equals(CONTA_AUTORIZADA, true) || !conta.isEmailVerified -> {
+                            SideEffect { Bloqueio.liberado = true }
+                            LoginTela()
+                        }
+                        else -> key(conta.uid) {
+                            ExigirAtualizacao { ExigirBiometria { AbrirConta(application, conta.uid) } }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+val LocalArquivos = staticCompositionLocalOf<ArquivosConta> { error("Conta ainda não aberta") }
+
+@Composable
+private fun AbrirConta(app: android.app.Application, uid: String) {
+    var tentativa by remember { mutableIntStateOf(0) }
+    val abertura by produceState<Result<Pair<ArquivosConta, Estado>>?>(null, tentativa) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val arquivos = ArquivosConta(app.noBackupFilesDir, uid)
+                val perfil = app.getSharedPreferences("perfil", android.content.Context.MODE_PRIVATE)
+                // A entrada atual exige a conta pessoal verificada. Outras contas nunca herdam o legado.
+                val usuario = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                check(usuario?.uid == uid && usuario.isEmailVerified)
+                val dono = usuario.email.equals(CONTA_AUTORIZADA, true)
+                arquivos.preparar(app.filesDir, dono, perfil.getString("nome", null))
+                if (dono && arquivos.nome.exists()) perfil.edit().remove("nome").apply()
+                val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                val estado = if (arquivos.estado.exists()) {
+                    val texto = arquivos.estado.readText()
+                    try {
+                        json.decodeFromString<Estado>(texto)
+                    } catch (_: kotlinx.serialization.SerializationException) {
+                        arquivos.preservarEstadoInvalido()
+                        Estado()
+                    }
+                } else Estado()
+                arquivos to estado
+            }
+        }
+    }
+    val dados = abertura?.getOrNull()
+    when {
+        dados != null -> {
+            val (arquivos, estado) = dados
+            val vm = viewModel<TreinoViewModel>(key = uid) { TreinoViewModel(app, uid, arquivos, estado) }
+            CompositionLocalProvider(LocalArquivos provides vm.arquivos) { App(vm) }
+        }
+        abertura == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+            Text("Não foi possível abrir os dados desta conta. Verifique o espaço disponível no aparelho.")
+            Button(onClick = { tentativa++ }) { Text("Tentar novamente") }
+            TextButton(onClick = { sair() }) { Text("Sair da conta") }
         }
     }
 }
@@ -138,7 +190,7 @@ sealed interface Tela {
 val LocalAbrirOrientacoes = compositionLocalOf<() -> Unit> { {} }
 
 @Composable
-fun App(vm: TreinoViewModel = viewModel()) {
+fun App(vm: TreinoViewModel) {
     var tela by remember { mutableStateOf<Tela>(vm.estado.atual?.let { Tela.Sessao(it.letra) } ?: Tela.Home) }
     var anterior by remember { mutableStateOf<Tela>(Tela.Home) }
     val mesCalendario = remember { mutableStateOf(Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }) }
@@ -210,8 +262,8 @@ private fun diaChave(ms: Long) = SimpleDateFormat("yyyy-MM-dd", Locale.US).forma
 private fun primeiroNome(): String {
     val u by rememberUsuario()
     val v = Perfil.versao
-    val c = LocalContext.current
-    return remember(v, u) { Perfil.nome(c, u?.displayName).substringBefore(" ") }
+    val arquivos = LocalArquivos.current
+    return remember(v, u, arquivos) { Perfil.nome(arquivos, u?.displayName).substringBefore(" ") }
 }
 
 @Composable
@@ -1117,7 +1169,7 @@ private fun CalendarioTela(
         item {
             val ref = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(selecionado)?.time ?: System.currentTimeMillis()
             fun enviar(porMicrociclo: Boolean) {
-                val texto = vm.resumo(porMicrociclo, ref, Perfil.nome(contexto, usuario?.displayName))
+                val texto = vm.resumo(porMicrociclo, ref, Perfil.nome(vm.arquivos, usuario?.displayName))
                 contexto.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), "Enviar resumo"))
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).padding(16.dp)) {

@@ -1,5 +1,7 @@
 # Movê · Desenvolvimento e Tecnologia
 
+Para commits, PRs, CI, promoção e rollout siga [Entrega e recuperação](docs/engineering/publicacao.md). Confirme os checks do SHA e a árvore promovida antes de distribuir.
+
 Em sessões abertas diretamente neste projeto, a sessão principal é TARS. Leia [o guia de Tecnologia](docs/engineering/development-technology.md) ao coordenar um chamado. Somente a sessão principal delega, consolida as evidências e responde ao usuário. O perfil filho `tars` é consultivo. Os filhos respeitam o escopo recebido e encerram após devolver evidências e lacunas.
 
 - Confira o catálogo e a última revisão de modelos no início de cada sessão principal. No Codex use Sol por padrão, Luna para tarefas delimitadas e o Astra mais recente com esforço médio para o Advisor. No Claude Code use Sonnet, Haiku e Opus respectivamente. A autorização permanente de Astra e Opus vale só para `advisor`. Outros usos exigem pedido expresso para o chamado. Exclua Fable.

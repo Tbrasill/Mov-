@@ -61,17 +61,14 @@ Todo documento dos bancos e dos planos leva `treinadorId`/`donoId`, para ligar a
 
 ## 5. Segurança
 
-Regras em `firestore.rules`, publicadas no banco `geral` em 21/12/2026 e testadas com a API de teste de regras.
+O contrato do banco `geral` fica em [firestore.rules](../firestore.rules). Os papéis da seção 1 descrevem o produto planejado. O app pessoal continua restrito à conta verificada do titular.
 
-- Ter conta no Firebase Auth não basta: só acessa quem tem `usuarios/{uid}`, criado pelo admin.
-- O usuário não muda `papel`, `treinadorId` nem `planoId` e não apaga o próprio perfil.
-- Banco global (`exercicios`, `tecnicas`, `tiposTreino`, `treinadores`): membro lê; só admin escreve.
-- `planos`: o aluno lê o dele; só admin escreve.
-- `sessoes`: o próprio usuário e o admin.
-- `solicitacoes`: só quem tem papel de treinador cria; admin resolve.
-- O banco tem proteção contra exclusão. Recuperação pontual e backup agendado estão desligados.
-
-Falta para a fase 4: treinador escrever planos e vídeos próprios e ler os dados dos seus alunos. Para liberar alguém: criar `usuarios/{uid}` e incluir o e-mail na trava do app (`Login.kt`).
+- Acesso por UID com e-mail verificado e perfil provisionado de aluno, treinador ou administrador. Perfis legados sem `ativo` continuam habilitados. Definir `ativo=false` revoga acesso remoto. O cache local exige tratamento próprio.
+- Cada titular lê seu perfil, plano e sessões e grava apenas campos permitidos de sincronização com tipos validados. Listas e mapas internos ainda precisam de validação por item antes da abertura a terceiros.
+- A permissão administrativa no cliente exige a claim `admin=true` e conta habilitada. Abrange o catálogo e solicitações. Perfis, planos, publicações e vínculos são administrados pelo servidor com IAM. A leitura de histórico no cliente é exclusiva do titular.
+- `vinculos/{id}` associa aluno e treinador. Os participantes podem consultar o vínculo ativo pelo identificador. A concessão de acesso ao histórico exige decisão separada. O registro administrativo em `auditoria/{evento}` guarda a referência pseudonimizada, o estado, o commit e a hora do servidor.
+- Para simular use `python3 tools/vinculos.py vincular --aluno UID_ALUNO --treinador UID_TREINADOR` ou troque a ação por `revogar`. Use identificadores autorizados em ambiente privado. A gravação exige `--aplicar`. Uma transação lê os participantes, confere os papéis na ativação e grava o vínculo com o evento. Repetições do mesmo estado dispensam nova escrita.
+- O manifesto e as partes da versão ativa estão restritos ao titular do plano pessoal. Recuperação de versões anteriores e consulta à auditoria exigem IAM. Consulte o [guia de entrega](engineering/publicacao.md).
 
 ## 6. Fases
 

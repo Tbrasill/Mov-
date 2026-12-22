@@ -1,0 +1,45 @@
+name: Verificar Movê
+on:
+  pull_request:
+  push:
+    branches: [main, production]
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Conferir repositório e origem da promoção
+        env:
+          DESTINO: ${{ github.base_ref }}
+          ORIGEM: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 tools/verificar_repo.py
+          if [ "$DESTINO" = production ]; then
+            git diff --exit-code origin/main "$ORIGEM" --stat
+            git diff --exit-code origin/main HEAD --stat
+          elif [ "$GITHUB_REF" = refs/heads/production ]; then
+            git diff --exit-code origin/main HEAD --stat
+          fi
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Testar publicação e recuperação com dados sintéticos
+        run: python3 -m unittest discover -s tests/release
+      - name: Verificar dependências do APK
+        run: python3 tools/auditar_dependencias.py
+      - name: Testar isolamento no emulador
+        run: npx --yes firebase-tools@15.15.0 emulators:exec --project demo-move --only firestore 'python3 tests/firestore/test_rules.py'
+      - name: Testar e compilar Android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease -PassinaturaExterna
