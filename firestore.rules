@@ -34,6 +34,16 @@ service cloud.firestore {
       }
     }
 
+    // Atualização do app: membros leem; quem grava é tools/publicar.py (acesso de dono, fora das regras).
+    match /app/{id} {
+      allow read: if membro();
+      allow write: if false;
+      match /partes/{parte} {
+        allow read: if membro();
+        allow write: if false;
+      }
+    }
+
     // Bancos globais: qualquer membro lê; só o admin escreve.
     match /exercicios/{id} {
       allow read: if membro();

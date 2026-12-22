@@ -108,7 +108,11 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Fundo) {
                     val usuario by rememberUsuario()
                     val depuracao = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                    if (!depuracao && usuario?.email != CONTA_AUTORIZADA) LoginTela() else App()
+                    when {
+                        depuracao -> App()
+                        usuario?.email != CONTA_AUTORIZADA -> LoginTela()
+                        else -> ExigirAtualizacao { App() }
+                    }
                 }
             }
         }
