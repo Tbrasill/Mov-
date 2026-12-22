@@ -193,7 +193,9 @@ val LocalAbrirOrientacoes = compositionLocalOf<() -> Unit> { {} }
 
 @Composable
 fun App(vm: TreinoViewModel) {
-    var tela by remember { mutableStateOf<Tela>(vm.estado.atual?.let { Tela.Sessao(it.letra) } ?: Tela.Home) }
+    var tela by remember(vm) { mutableStateOf<Tela>(
+        if (vm.caminhoPerfil.isNotEmpty()) Tela.Perfil else vm.estado.atual?.let { Tela.Sessao(it.letra) } ?: Tela.Home
+    ) }
     var anterior by remember { mutableStateOf<Tela>(Tela.Home) }
     val mesCalendario = remember { mutableStateOf(Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }) }
     val diaCalendario = remember { mutableStateOf(diaChave(System.currentTimeMillis())) }
@@ -206,7 +208,11 @@ fun App(vm: TreinoViewModel) {
         tela = if (tela is Tela.Evolucao) anterior else if (tela is Tela.Detalhe) Tela.Calendario else Tela.Home
     }
     val comBarra = tela is Tela.Home || tela == Tela.Calendario || tela == Tela.Info || tela == Tela.Progresso
-    val relogio = dadosDoRelogio(vm, tela)
+    val relogio = when (tela) {
+        Tela.Home, Tela.Calendario, is Tela.Detalhe -> dadosDoRelogio(vm, tela)
+        else -> DadosMi()
+    }
+    var abaProgresso by remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalMi provides relogio, LocalAbrirOrientacoes provides { origemInfo = tela; tela = Tela.Info }) {
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         when (val t = tela) {
@@ -216,9 +222,9 @@ fun App(vm: TreinoViewModel) {
             Tela.Calendario -> CalendarioTela(vm, mesCalendario, diaCalendario, { tela = Tela.Detalhe(it) }, { tela = Tela.Sessao(it) }) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
             is Tela.Detalhe -> DetalheTela(vm, t.id) { tela = Tela.Calendario }
             is Tela.Evolucao -> EvolucaoTela(vm, t.nome) { tela = anterior }
-            Tela.Progresso -> ProgressoTela(vm) { ir(Tela.Evolucao(it)) }
+            Tela.Progresso -> ProgressoTela(vm, abaProgresso, { abaProgresso = it }) { ir(Tela.Evolucao(it)) }
             Tela.Info -> InfoTela(vm)
-            Tela.Perfil -> PerfilTela { tela = Tela.Home }
+            Tela.Perfil -> PerfilTela(vm) { vm.caminhoPerfil = emptyList(); tela = Tela.Home }
         }
         if (comBarra) BarraInferior(tela, Modifier.align(Alignment.BottomCenter)) { origemInfo = null; tela = it }
         video?.let { (ex, tec) -> VideoModal(ex, tec) { video = null } }
@@ -304,12 +310,12 @@ private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit, comecar: (String, Long
         item { SemanaFaixa(vm, ir) }
         item { ProximoCartao(vm, letra, ir) { escolhendoDia = true } }
         item { OutrosTreinos(vm, letra, ir) }
-        item { PainelDiaMi(inicio = true) }
         item {
             val hoje = diaChave(System.currentTimeMillis())
             val deHoje = e.cardios.filter { diaChave(it.quando) == hoje }
             val naoFiz = deHoje.isNotEmpty() && deHoje.all { it.minutos == 0 }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ResumoCardioMi(hoje)
                 LocalMi.current.atividades.filter { it.dia == hoje }.forEach { LinhaCardioMi(it) }
                 deHoje.forEach { c ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).clickable { editarCardio = c; cardio = true }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -921,6 +927,7 @@ private fun CardioCartao(vm: TreinoViewModel, lista: List<Cardio>, quando: Long?
     var novo by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Cardio", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        LocalMi.current.aviso?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         LocalMi.current.atividades.filter { c ->
             if (sessaoId != null) c.sessaoId == sessaoId else quando != null && c.dia == diaChave(quando)
         }.forEach { LinhaCardioMi(it) }
@@ -1131,7 +1138,6 @@ private fun CalendarioTela(
                     }
                 }
             }
-            if (quandoCardio != null) PainelDiaMi(quandoCardio)
             if (quandoCardio != null || cardiosDia.isNotEmpty()) CardioCartao(vm, cardiosDia, quandoCardio)
             if (escolhendoTreino && quandoCardio != null) {
                 val atual = vm.estado.atual
@@ -1249,7 +1255,6 @@ private fun DetalheTela(vm: TreinoViewModel, id: Long, voltar: () -> Unit) {
                 }
             }
             item { CardioCartao(vm, vm.estado.cardios.filter { it.sessaoId == s.id }, s.inicio, s.id) }
-            item { MedidasTreinoMi(s) }
             items(t.exercicios.filter { ex -> ex.series.indices.any { s.cargas[chave(ex, it)]?.isNotBlank() == true } }) { ex ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Cartao).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Miniatura(ex.videos.firstOrNull(), 52)
@@ -1284,38 +1289,57 @@ private fun DetalheTela(vm: TreinoViewModel, id: Long, voltar: () -> Unit) {
 
 @Composable
 private fun EvolucaoTela(vm: TreinoViewModel, nome: String, voltar: () -> Unit) {
-    val pontos = vm.evolucao(nome)
+    val registros = remember(nome, vm.estado.sessoes) { vm.historicoCargas(nome) }
+    val pontos = registros.map { it.rotulo to it.series.maxOf { serie -> serie.kg } }
     Column(Modifier.fillMaxSize()) {
         Topo("Evolução", voltar)
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(nome, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            if (pontos.size < 2) {
-                Text(if (pontos.isEmpty()) "Ainda não há cargas registradas para este exercício." else "Só há uma carga registrada (${kgBr(fmtKg(pontos[0].second))} kg). O gráfico aparece com dois treinos.", color = Suave)
-            } else {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Cartao).padding(16.dp)) {
-                    Text("Maior carga por treino (kg)", color = Suave, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                    val min = pontos.minOf { it.second }; val max = pontos.maxOf { it.second }
-                    val faixa = (max - min).takeIf { it > 0 } ?: 1.0
-                    Canvas(Modifier.fillMaxWidth().height(180.dp)) {
-                        val w = size.width; val h = size.height
-                        fun pos(i: Int, v: Double) = Offset(w * i / (pontos.size - 1), (h - 12f) - ((v - min) / faixa).toFloat() * (h - 24f))
-                        val path = Path()
-                        pontos.forEachIndexed { i, p -> val o = pos(i, p.second); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
-                        drawPath(path, Lima, style = Stroke(width = 5f, cap = StrokeCap.Round))
-                        pontos.forEachIndexed { i, p -> drawCircle(Lima, 7f, pos(i, p.second)); drawCircle(Cartao, 3.5f, pos(i, p.second)) }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(pontos.first().first, color = Suave, fontSize = 11.sp); Text(pontos.last().first, color = Suave, fontSize = 11.sp)
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(nome, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    if (pontos.size < 2) {
+                        Text(if (pontos.isEmpty()) "Ainda não há cargas registradas para este exercício." else "Só há uma carga registrada (${kgBr(fmtKg(pontos[0].second))} kg). O gráfico aparece com dois treinos.", color = Suave)
+                    } else {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Cartao).padding(16.dp)) {
+                            Text("Maior carga por treino (kg)", color = Suave, fontSize = 12.sp)
+                            Spacer(Modifier.height(10.dp))
+                            val min = pontos.minOf { it.second }; val max = pontos.maxOf { it.second }
+                            val faixa = (max - min).takeIf { it > 0 } ?: 1.0
+                            Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+                                val w = size.width; val h = size.height
+                                fun pos(i: Int, v: Double) = Offset(w * i / (pontos.size - 1), (h - 12f) - ((v - min) / faixa).toFloat() * (h - 24f))
+                                val path = Path()
+                                pontos.forEachIndexed { i, p -> val o = pos(i, p.second); if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y) }
+                                drawPath(path, Lima, style = Stroke(width = 5f, cap = StrokeCap.Round))
+                                pontos.forEachIndexed { i, p -> drawCircle(Lima, 7f, pos(i, p.second)); drawCircle(Cartao, 3.5f, pos(i, p.second)) }
+                            }
+                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(pontos.first().first, color = Suave, fontSize = 11.sp); Text(pontos.last().first, color = Suave, fontSize = 11.sp)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Lima).padding(16.dp)) {
+                                Column { Text(kgBr(fmtKg(pontos.maxOf { it.second })), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = SobreAcento); Text("recorde (kg)", color = SobreAcento, fontSize = 12.sp) }
+                            }
+                            Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp)) {
+                                val d = pontos.last().second - pontos.first().second
+                                Column { Text((if (d > 0) "+" else "") + kgBr(fmtKg(d)), fontSize = 30.sp, fontWeight = FontWeight.Bold); Text("desde o primeiro", color = Suave, fontSize = 12.sp) }
+                            }
+                        }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Lima).padding(16.dp)) {
-                        Column { Text(kgBr(fmtKg(pontos.maxOf { it.second })), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = SobreAcento); Text("recorde (kg)", color = SobreAcento, fontSize = 12.sp) }
-                    }
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp)) {
-                        val d = pontos.last().second - pontos.first().second
-                        Column { Text((if (d > 0) "+" else "") + kgBr(fmtKg(d)), fontSize = 30.sp, fontWeight = FontWeight.Bold); Text("desde o primeiro", color = Suave, fontSize = 12.sp) }
+            }
+            if (registros.isNotEmpty()) item { Text("Histórico de cargas", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+            items(registros.asReversed()) { registro ->
+                Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(18.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(registro.titulo, fontWeight = FontWeight.SemiBold)
+                    registro.maquina?.let { Text(it, color = Suave, fontSize = 13.sp) }
+                    registro.series.forEach { serie ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(serie.numero?.let { "Série $it" } ?: "Carga", color = Suave)
+                            Text(kgBr(fmtKg(serie.kg)) + " kg" + (serie.reps?.let { " × $it" } ?: ""))
+                        }
                     }
                 }
             }

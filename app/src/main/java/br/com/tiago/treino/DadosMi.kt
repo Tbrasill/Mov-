@@ -81,7 +81,7 @@ internal suspend fun HealthConnectClient.atualizarMi(
     }
     val cardios = atividades.filter { RecursoMi.CARDIO in ativos }
     val intervalos = if (treino == null) dias else listOfNotNull(janelaTreino)
-    val medidas = (intervalos + if (treino == null) cardios.map { it.periodo } else emptyList()).distinct().map { MedidasPeriodo(it) }
+    val medidas = intervalos.map { MedidasPeriodo(it) }
     val janela = if (treino == null) semana else janelaTreino
     if (janela != null) {
         ler(RecursoMi.PASSOS) {

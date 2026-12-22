@@ -1,6 +1,7 @@
 package br.com.tiago.treino
 
 import java.io.File
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -10,6 +11,32 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 class MedidasTest {
+    @Test fun dataCalculaAnosCompletos() {
+        val hoje = LocalDate.of(2026, 12, 22)
+        assertEquals(26, idadeCompleta("22122000", hoje))
+        assertEquals(25, idadeCompleta("23122000", hoje))
+        assertEquals(26, idadeCompleta("29022000", hoje))
+        for (entrada in listOf("31112000", "29022001", "011220", "22122027", "01011800")) {
+            assertEquals(null, idadeCompleta(entrada, hoje))
+        }
+    }
+
+    @Test fun migrarNascimentoSemRecriarIdadeAntiga() {
+        val a = conta("a")
+        a.gravar(a.medidas, """{"idade":"39","peso":"70","altura":"175"}""")
+        val legado = lerMedidas(a)
+        assertEquals("", legado.nascimento)
+        salvarMedidas(a, legado.copy(peso = "71"))
+        assertEquals("39", lerMedidas(a).idade)
+        salvarMedidas(a, lerMedidas(a).copy(nascimento = "29022000"))
+        val nova = lerMedidas(conta("a"))
+        assertEquals("", nova.idade)
+        assertEquals("29022000", nova.nascimento)
+        assertEquals(Medidas(), lerMedidas(conta("b")))
+        salvarMedidas(a, nova.copy(nascimento = ""))
+        assertEquals(Medidas(peso = "71", altura = "175"), lerMedidas(a))
+    }
+
     @get:Rule val pasta = TemporaryFolder()
 
     private fun conta(uid: String) = ArquivosConta(pasta.root, uid).apply {

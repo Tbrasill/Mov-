@@ -148,6 +148,8 @@ class TreinoViewModel(
     val arquivos: ArquivosConta,
     estadoInicial: Estado,
 ) : AndroidViewModel(app) {
+    // Só a rota sobrevive à recriação da atividade. Nunca gravar no Estado do treino.
+    internal var caminhoPerfil: List<PaginaPerfil> = emptyList()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
     private val arquivo = arquivos.estado
 
@@ -567,15 +569,10 @@ class TreinoViewModel(
         return fmtKg(c)
     }
 
-    /** Maior carga de cada treino do exercício: blocos antigos primeiro, depois as sessões do app. */
-    fun evolucao(nome: String): List<Pair<String, Double>> {
-        val fmt = java.text.SimpleDateFormat("dd/MM", java.util.Locale("pt", "BR"))
-        val out = mutableListOf<Pair<String, Double>>()
-        historico[norm(nome)]?.forEach { h -> h.cargas.maxOrNull()?.let { out += "T${h.bloco}·M${h.micro}" to it } }
-        estado.sessoes.forEach { s ->
-            val m = s.cargas.entries.filter { it.key in s.feitos && it.key.startsWith("$nome#") }.mapNotNull { it.value.cargaValida() }.maxOrNull()
-            if (m != null) out += fmt.format(java.util.Date(s.inicio)) to m
-        }
-        return out
-    }
+    internal fun historicoCargas(nome: String) =
+        registrosExercicio(nome, estado.sessoes, historico[norm(nome)].orEmpty())
+
+    internal fun exerciciosAntigos() = historico.values.mapNotNull { itens ->
+        itens.lastOrNull { it.nome.isNotBlank() && it.cargas.isNotEmpty() }?.nome
+    }.sorted()
 }
