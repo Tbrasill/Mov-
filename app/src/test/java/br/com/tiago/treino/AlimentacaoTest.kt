@@ -36,6 +36,15 @@ class AlimentacaoTest {
         listOf("0", "-1", "NaN", "100001", "1e50").forEach { assertNull(it.pesoValido()) }
     }
 
+    @Test fun refeicoesComHorarioVemAntesDasFaixasSemHorario() {
+        val horariosInformados = mapOf("Café da manhã" to "10:00", "Lanche da tarde" to "09:00")
+        val faixas = setOf("Almoço", "Café da manhã", "Lanche da tarde", "Ceia")
+        assertEquals(
+            listOf("Lanche da tarde", "Café da manhã", "Almoço", "Ceia"),
+            refeicoesOrdenadas(faixas) { horariosInformados[it].orEmpty() },
+        )
+    }
+
     @Test fun comprasEConsumoIndependentes() {
         assertEquals(225.0, d.compras("dia", "A").getValue("X"), 0.001)
         val atualizado = d.registrar("dia", "Almoço", listOf(receita.porcao()))

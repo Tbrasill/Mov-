@@ -56,6 +56,11 @@ internal fun calcular(itens: List<Ingrediente>) = nutrientes.indices.map { i ->
 }
 
 internal typealias Cardapio = Map<String, List<Porcao>>
+
+internal fun refeicoesOrdenadas(chaves: Set<String>, horario: (String) -> String): List<String> =
+    horarios.filter { it in chaves }
+        .sortedWith(compareBy<String> { horario(it).isBlank() }.thenBy(horario))
+
 internal fun Estado.sessaoRegistradaNoDia(dia: String): Sessao? =
     sessoes.lastOrNull { diaIso(it.inicio) == dia }
 

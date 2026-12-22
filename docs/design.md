@@ -27,7 +27,7 @@ Em **Hoje**, use o cabeçalho com data e seletor de treino, cartão escuro com c
 
 No **Guia**, mostre os planos como opções de consulta, com total diário e número de refeições. Ao abrir um plano, mostre energia, macros, micros disponíveis e cardápio. Cada refeição detalha os alimentos e suas quantidades. As ações de marcar, ajustar ou desfazer consumo pertencem ao diário.
 
-Esse redesenho foi aprovado em prévia. Confira a diferença entre a versão de referência e o Android antes de anunciar sua implementação.
+O redesenho aprovado em prévia foi implementado no Compose para Hoje, a biblioteca do Guia e os detalhes. O Android usa a quantidade de refeições e os horários fornecidos pelo plano ou pelo diário. O plano da conta pode informar energia e macros sem informar micros. Os planos locais calculam nutrientes a partir dos itens disponíveis no catálogo.
 
 ## Navegação
 
@@ -41,8 +41,10 @@ A seta do cabeçalho e o gesto ou botão **Voltar** do Android usam o mesmo dest
 | Ficha | Sessão de treino | A mesma ficha, com sessão acessível para retomada |
 | Ficha, sessão ou Evolução | Histórico do exercício | O ponto de entrada, inclusive a sessão se ela estiver em andamento |
 | Resumo com botão de orientações | Orientações contextuais | A tela que abriu as orientações |
-| Hoje, Ver refeições | Lista do dia → detalhe para registrar | Lista do dia → Hoje |
-| Guia | Refeição direta ou plano → refeição | Guia, se veio direto, ou o plano aberto |
+| Hoje, refeição pendente ou registrada | Editor para registrar, atualizar ou desfazer o consumo | Hoje, com o dia e a ficha selecionada |
+| Hoje, Refeição avulsa e horários | Todas as faixas → editor de consumo ou seletor de horário | Lista do dia → Hoje. Fechar o seletor mantém a lista |
+| Hoje, Ver plano do dia | Plano previsto → refeição em consulta | Plano previsto → Hoje |
+| Guia | Biblioteca → plano → refeição em consulta | Plano aberto → biblioteca do Guia |
 | Receitas | Preparo → editor ou Usar no plano | A mesma receita. Ao aplicar, o plano atualizado pode abrir e ainda volta ao preparo |
 | Perfil | Dados pessoais, configurações ou integrações → dispositivo | Cada etapa da pilha de Perfil. Perfil retorna ao Início |
 | Evolução, integração ativada | Detalhe do indicador do relógio | Lista de indicadores |
