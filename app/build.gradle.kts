@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.tiago.treino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.4.0"
     }
     buildTypes {
         release {
@@ -31,6 +31,9 @@ android {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.biometric:biometric:1.1.0")
+    // O biometric traz um fragment antigo, que quebra o seletor de fotos.
+    implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")

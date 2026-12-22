@@ -1,5 +1,6 @@
 package br.com.tiago.treino
 
+import androidx.fragment.app.FragmentActivity
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -89,7 +90,10 @@ private fun sobre(cor: Color): Color = Color.White
 
 private fun thumb(id: String) = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    override fun onStart() { super.onStart(); Bloqueio.aoVoltar() }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) Bloqueio.aoSair() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -110,8 +114,9 @@ class MainActivity : ComponentActivity() {
                     val depuracao = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
                     when {
                         depuracao -> App()
-                        usuario?.email != CONTA_AUTORIZADA -> LoginTela()
-                        else -> ExigirAtualizacao { App() }
+                        // Quem acabou de entrar pela tela de login não precisa desbloquear em seguida.
+                        usuario?.email != CONTA_AUTORIZADA -> { SideEffect { Bloqueio.liberado = true }; LoginTela() }
+                        else -> ExigirAtualizacao { ExigirBiometria { App() } }
                     }
                 }
             }
