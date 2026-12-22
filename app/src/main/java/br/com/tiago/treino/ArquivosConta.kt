@@ -13,6 +13,7 @@ class ArquivosConta(raiz: File, uid: String) {
     val foto = File(pasta, "perfil.jpg")
     val nome = File(pasta, "nome.txt")
     val medidas = File(pasta, "medidas.json")
+    val alimentacao = File(pasta, "alimentacao.json")
     val miFitness = File(pasta, "mi-fitness.ativo")
 
     init {

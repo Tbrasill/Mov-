@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- A arte original ocupa x=119..313 e y=185..247 numa tela de 432.
+         A margem acomoda o ponto e compensa o peso visual abaixo do acento. -->
+    <item>
+        <inset android:insetRight="3.6%" android:insetBottom="3.6%">
+            <bitmap android:src="@drawable/ic_launcher_fg" android:gravity="fill" android:filter="true"/>
+        </inset>
+    </item>
+    <item>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="432" android:viewportHeight="432">
+            <path android:fillColor="#F2640A"
+                android:pathData="M306.5,233.5 a5.5,5.5 0,1 0,11 0 a5.5,5.5 0,1 0,-11 0 Z"/>
+        </vector>
+    </item>
+</layer-list>

@@ -10,8 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -42,7 +41,7 @@ fun PerfilTela(vm: TreinoViewModel, voltar: () -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             if (pagina != PaginaPerfil.MI) Topo(pagina.titulo, ::retornar) {
                 if (pagina == PaginaPerfil.PERFIL) {
-                    IconButton(onClick = { ir(PaginaPerfil.AJUSTES) }) { Icon(Icons.Default.Settings, "Configurações") }
+                    IconButton(onClick = { ir(PaginaPerfil.AJUSTES) }) { Icon(painterResource(R.drawable.move_configuracoes), "Configurações") }
                 }
             }
             when (pagina) {
@@ -59,7 +58,7 @@ fun PerfilTela(vm: TreinoViewModel, voltar: () -> Unit) {
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao)
                         .clickable { ir(PaginaPerfil.DADOS) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Person, null, tint = Lima)
+                        Icon(painterResource(R.drawable.move_perfil), null, tint = Lima)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Dados pessoais", fontWeight = FontWeight.Bold)
