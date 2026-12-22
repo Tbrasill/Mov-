@@ -34,7 +34,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -178,6 +179,7 @@ private fun AbrirConta(app: android.app.Application, uid: String) {
 }
 
 sealed interface Tela {
+    data object Alimentacao : Tela
     data object Home : Tela
     data class Sessao(val letra: String) : Tela
     data class Ver(val letra: String) : Tela
@@ -193,6 +195,7 @@ val LocalAbrirOrientacoes = compositionLocalOf<() -> Unit> { {} }
 
 @Composable
 fun App(vm: TreinoViewModel) {
+    val comida = lembrarAlimentacao(vm)
     var tela by remember(vm) { mutableStateOf<Tela>(
         if (vm.caminhoPerfil.isNotEmpty()) Tela.Perfil else vm.estado.atual?.let { Tela.Sessao(it.letra) } ?: Tela.Home
     ) }
@@ -216,7 +219,8 @@ fun App(vm: TreinoViewModel) {
     CompositionLocalProvider(LocalMi provides relogio, LocalAbrirOrientacoes provides { origemInfo = tela; tela = Tela.Info }) {
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         when (val t = tela) {
-            Tela.Home -> Home(vm, ::ir) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
+            Tela.Home -> Home(vm, comida, ::ir) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
+            Tela.Alimentacao -> AlimentacaoTela(vm, comida) { tela = Tela.Home }
             is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }, { ir(Tela.Detalhe(it)) }) { quando -> vm.iniciar(t.letra, quando); tela = Tela.Sessao(t.letra) }
             is Tela.Sessao -> SessaoTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) })
             Tela.Calendario -> CalendarioTela(vm, mesCalendario, diaCalendario, { tela = Tela.Detalhe(it) }, { tela = Tela.Sessao(it) }) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
@@ -237,17 +241,17 @@ private fun BarraInferior(tela: Tela, modifier: Modifier, ir: (Tela) -> Unit) {
     Surface(modifier.padding(bottom = 12.dp), shape = RoundedCornerShape(40.dp), color = Cartao, shadowElevation = 10.dp) {
         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             @Composable
-            fun item(destino: Tela, icone: androidx.compose.ui.graphics.vector.ImageVector, desc: String) {
+            fun item(destino: Tela, icone: Int, desc: String) {
                 val sel = tela == destino
                 Box(
                     Modifier.size(52.dp).clip(CircleShape).background(if (sel) Lima else Color.Transparent).clickable { ir(destino) },
                     contentAlignment = Alignment.Center,
-                ) { Icon(icone, desc, tint = if (sel) SobreAcento else Suave) }
+                ) { Icon(painterResource(icone), desc, tint = if (sel) SobreAcento else Color(0xFF75081B)) }
             }
-            item(Tela.Home, Icons.Default.Home, "Início")
-            item(Tela.Calendario, Icons.Default.CalendarMonth, "Calendário")
-            item(Tela.Progresso, Icons.AutoMirrored.Filled.TrendingUp, "Evolução")
-            item(Tela.Info, Icons.Default.Info, "Orientações")
+            item(Tela.Home, R.drawable.move_inicio, "Início")
+            item(Tela.Calendario, R.drawable.move_calendario, "Calendário")
+            item(Tela.Progresso, R.drawable.move_evolucao, "Evolução")
+            item(Tela.Info, R.drawable.move_orientacoes, "Orientações")
         }
     }
 }
@@ -283,7 +287,7 @@ private fun Miniatura(id: String?, tamanho: Int, modifier: Modifier = Modifier) 
         if (id != null) AsyncImage(
             model = thumb(id), contentDescription = null, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = 1.8f, scaleY = 1.8f),
-        ) else Icon(Icons.Default.FitnessCenter, null, tint = Suave, modifier = Modifier.align(Alignment.Center).size((tamanho / 2).dp))
+        ) else Icon(painterResource(R.drawable.move_treino_haltere), null, tint = Suave, modifier = Modifier.align(Alignment.Center).size((tamanho / 2).dp))
     }
 }
 
@@ -291,25 +295,42 @@ private fun Miniatura(id: String?, tamanho: Int, modifier: Modifier = Modifier) 
 private fun nomeBonito(n: String) = n.lowercase(PtBr).split(" ").joinToString(" ") { p -> p.replaceFirstChar { it.uppercase() } }
 
 @Composable
-private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit, comecar: (String, Long) -> Unit) {
+internal fun LogoMove(altura: Dp) {
+    // O ponto ocupa uma margem própria, sem sobrepor ou alterar a arte original.
+    Image(
+        painterResource(R.drawable.logo_move),
+        contentDescription = "Movê",
+        modifier = Modifier.height(altura).drawBehind {
+            val raio = size.height * 0.08f
+            drawCircle(Lima, raio, Offset(size.width - raio, size.height - raio))
+        }.absolutePadding(right = altura * 0.22f),
+    )
+}
+
+@Composable
+private fun Home(vm: TreinoViewModel, comida: ControleAlimentar, ir: (Tela) -> Unit, comecar: (String, Long) -> Unit) {
     val e = vm.estado
     val atual = e.atual
-    val letra = atual?.letra ?: vm.sugerido
+    val escolha = comida.escolhaHoje(vm)
+    val letra = atual?.letra ?: escolha?.takeUnless { it == REPOUSO } ?: vm.sugerido
     var escolhendoDia by remember { mutableStateOf(false) }
     var cardio by remember { mutableStateOf(false) }
     var editarCardio by remember { mutableStateOf<Cardio?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.logo_move), "Movê", Modifier.height(30.dp), alignment = Alignment.CenterStart, contentScale = ContentScale.Fit)
+                LogoMove(altura = 30.dp)
                 Spacer(Modifier.weight(1f))
                 Avatar(46.dp) { ir(Tela.Perfil) }
             }
         }
         item { MicroCartao(vm) }
         item { SemanaFaixa(vm, ir) }
-        item { ProximoCartao(vm, letra, ir) { escolhendoDia = true } }
-        item { OutrosTreinos(vm, letra, ir) }
+        item { AtalhosDia(vm, comida) { ir(Tela.Alimentacao) } }
+        if (escolha == REPOUSO && atual == null) {
+            item { RotuloTreino(R.drawable.move_treino_descanso, "Hoje · Descanso", Texto) }
+        } else item { ProximoCartao(vm, letra, ir) { escolhendoDia = true } }
+        item { OutrosTreinos(vm, if (escolha == REPOUSO) "" else letra, ir) }
         item {
             val hoje = diaChave(System.currentTimeMillis())
             val deHoje = e.cardios.filter { diaChave(it.quando) == hoje }
@@ -324,7 +345,7 @@ private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit, comecar: (String, Long
                     }
                 }
                 if (!naoFiz) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Cartao2).clickable { editarCardio = null; cardio = true }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    Text("+ Registrar cardio", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    RotuloTreino(R.drawable.move_treino_cardio, "Registrar cardio", Texto)
                 }
             }
         }
@@ -394,14 +415,20 @@ private fun SemanaFaixa(vm: TreinoViewModel, ir: (Tela) -> Unit) {
 @Composable
 private fun ProximoCartao(vm: TreinoViewModel, letra: String, ir: (Tela) -> Unit, comecar: () -> Unit) {
     val atual = vm.estado.atual
-    val cor = corTreino(letra)
+    val cor = Color(0xFF252422)
     val abrir = { ir(if (atual != null) Tela.Sessao(letra) else Tela.Ver(letra)) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cor).clickable { abrir() }.padding(18.dp)) {
         Text(if (atual != null) "EM ANDAMENTO" else "PRÓXIMO TREINO", color = sobre(cor).copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
-        Text("Treino $letra · ${nomeBonito(vm.treino(letra)?.nome.orEmpty())}", color = sobre(cor), fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(nomeBonito(vm.treino(letra)?.nome.orEmpty()), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Treino $letra · ${vm.treino(letra)?.exercicios?.size ?: 0} exercícios", color = Color.LightGray, fontSize = 13.sp)
+            }
+            Icon(painterResource(R.drawable.move_treino_haltere), null, Modifier.size(55.dp).graphicsLayer(rotationZ = -35f), tint = Lima.copy(alpha = 0.65f))
+        }
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color.White).clickable { if (atual != null) abrir() else comecar() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-            Text(if (atual != null) "Continuar treino $letra" else "Começar treino $letra", color = cor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFFFF782F)).clickable { if (atual != null) abrir() else comecar() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+            RotuloTreino(R.drawable.move_treino_iniciar_treino, if (atual != null) "Continuar treino" else "Iniciar treino", Texto)
         }
         if (atual != null) Text("Descartar treino em andamento", color = sobre(cor).copy(alpha = 0.75f), fontSize = 13.sp,
             modifier = Modifier.padding(top = 10.dp).align(Alignment.CenterHorizontally).clickable { vm.descartarAtual() })
@@ -432,7 +459,7 @@ private fun OutrosTreinos(vm: TreinoViewModel, letra: String, ir: (Tela) -> Unit
                 }
             }
         }
-        if (e.atual == null && vm.feitoNoMicro(letra) == null) Text("O $letra continua esperando por você.", color = Suave, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        if (letra.isNotEmpty() && e.atual == null && vm.feitoNoMicro(letra) == null) Text("O $letra continua esperando por você.", color = Suave, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -523,7 +550,7 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
     Column(Modifier.fillMaxSize()) {
         Topo("Treino $letra", sair) {
             Box(Modifier.clip(RoundedCornerShape(50)).background(Lima).clickable { concluir = true }.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Text("Finalizar", color = SobreAcento, fontWeight = FontWeight.Bold)
+                RotuloTreino(R.drawable.move_treino_finalizar_treino, "Finalizar", SobreAcento)
             }
         }
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -550,7 +577,7 @@ private fun SessaoTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abr
     if (Cronometro.modo == Cronometro.Modo.Parado) FloatingActionButton(
         onClick = { abrirTimer = true }, containerColor = Lima, contentColor = SobreAcento,
         modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-    ) { Icon(Icons.Default.Timer, "Timer e cronômetro") }
+    ) { Icon(painterResource(R.drawable.move_treino_cronometro), "Timer e cronômetro") }
     avisoMalu?.let { ex ->
         val n = chaves(ex).size
         AvisoMalu(
@@ -597,10 +624,10 @@ private fun resumoSeries(ex: Exercicio): String? {
 
 /** Um só container: o cabeçalho abre/recolhe e, aberto, o conteúdo aparece dentro dele. */
 @Composable
-private fun SecaoContainer(titulo: String, resumo: String, aberta: Boolean, cor: Color, fundo: Color, alternar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
+private fun SecaoContainer(icone: Int, titulo: String, resumo: String, aberta: Boolean, cor: Color, fundo: Color, alternar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(fundo)) {
         Row(Modifier.fillMaxWidth().clickable { alternar() }.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(cor))
+            Icon(painterResource(icone), null, tint = cor)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(titulo, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -695,12 +722,12 @@ private fun VerTela(vm: TreinoViewModel, letra: String, sair: () -> Unit, abrirV
             val prep = treino.exercicios.filter { it.preparo() }
             val princ = treino.exercicios.filter { !it.preparo() }
             if (prep.isNotEmpty()) item {
-                SecaoContainer("Alongamento, mobilidade e abdômen", "${prep.size} exercícios", abertoPrep, cor, Cartao, { abertoPrep = !abertoPrep }) {
+                SecaoContainer(R.drawable.move_treino_alongamento, "Alongamento, mobilidade e abdômen", "${prep.size} exercícios", abertoPrep, cor, Cartao, { abertoPrep = !abertoPrep }) {
                     PreparoTabela(vm, prep, null, cor, abrirVideo) {}
                 }
             }
             item {
-                SecaoContainer("Treino", "${princ.size} exercícios", abertoTreino, cor, Cartao2.copy(alpha = 0.5f), { abertoTreino = !abertoTreino }) {
+                SecaoContainer(R.drawable.move_treino_exercicio, "Treino", "${princ.size} exercícios", abertoTreino, cor, Cartao2.copy(alpha = 0.5f), { abertoTreino = !abertoTreino }) {
                     Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         princ.forEach { ex -> CartaoExercicio(vm, ex, null, cor, abrirVideo, evolucao) {} }
                     }
@@ -745,7 +772,7 @@ private fun MaquinaLinha(vm: TreinoViewModel, ex: Exercicio, editavel: Boolean) 
         Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Cartao2).clickable(enabled = editavel) { abrir = true }.padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Settings, null, tint = Suave, modifier = Modifier.size(14.dp))
+        Icon(painterResource(R.drawable.move_configuracoes), null, tint = Suave, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(6.dp))
         Text(if (maquina.isEmpty()) "Informar máquina" else maquina, color = if (maquina.isEmpty()) Suave else Texto, fontSize = 12.sp)
     }
@@ -801,14 +828,16 @@ private fun CartaoExercicio(
                     Text(ex.grupo, color = sobre(cor), fontSize = 11.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(cor).padding(horizontal = 9.dp, vertical = 3.dp))
                     ex.tempo?.let { Text(it, color = Suave, fontSize = 12.sp) }
                     ex.descanso.takeIf { it != "00:00" }?.let { d ->
-                        Text(
-                            "⏱ $d", color = if (sessao != null) Lima else Suave, fontSize = 12.sp,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = sessao != null) { Cronometro.regressivo(descansoSegundos(d)) }.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
+                        Row(Modifier.clip(RoundedCornerShape(50)).clickable(enabled = sessao != null) {
+                            Cronometro.regressivo(descansoSegundos(d))
+                        }.padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(R.drawable.move_treino_intervalo), "Intervalo", Modifier.size(15.dp), tint = Suave)
+                            Text(d, color = if (sessao != null) Lima else Suave, fontSize = 12.sp)
+                        }
                     }
                 }
             }
-            if (ex.carga) IconButton(onClick = { evolucao(ex.nome) }) { Icon(Icons.AutoMirrored.Filled.TrendingUp, "Evolução", tint = Suave) }
+            if (ex.carga) IconButton(onClick = { evolucao(ex.nome) }) { Icon(painterResource(R.drawable.move_evolucao), "Evolução", tint = Suave) }
         }
         if (ex.carga) MaquinaLinha(vm, ex, sessao != null)
         ex.tecnica?.let { t ->
@@ -892,6 +921,7 @@ private fun CartaoExercicio(
         LaunchedEffect(n) { foco.requestFocus() }
         AlertDialog(
             onDismissRequest = { editandoReps = null },
+            icon = { Icon(painterResource(R.drawable.move_treino_series), null) },
             title = { Text("Série ${"%02d".format(n + 1)}") },
             text = {
                 Column {
@@ -899,6 +929,7 @@ private fun CartaoExercicio(
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = texto, onValueChange = { texto = it.filter { c -> c.isDigit() }.take(3) }, singleLine = true,
+                        leadingIcon = { Icon(painterResource(R.drawable.move_treino_repeticoes), null) },
                         label = { Text("Repetições feitas (opcional)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { salvar() }),
@@ -921,6 +952,21 @@ private fun CartaoExercicio(
 internal fun duracao(min: Int) = if (min < 60) "$min min" else "${min / 60} h" + (if (min % 60 > 0) " ${min % 60} min" else "")
 
 /** Cartão de cardio: lista os lançamentos (tocar edita) e permite registrar mais. `quando` nulo = só leitura de novos. */
+private fun iconeCardio(tipo: String) = when (tipo) {
+    "Bicicleta", "Bicicleta indoor" -> R.drawable.move_treino_bicicleta
+    "Corrida" -> R.drawable.move_treino_corrida
+    "Caminhada" -> R.drawable.move_treino_caminhada
+    else -> R.drawable.move_treino_cardio
+}
+
+@Composable
+private fun RotuloTreino(icone: Int, texto: String, cor: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(painterResource(icone), null, Modifier.size(20.dp), tint = cor)
+        Text(texto, color = cor, fontWeight = FontWeight.Bold)
+    }
+}
+
 @Composable
 private fun CardioCartao(vm: TreinoViewModel, lista: List<Cardio>, quando: Long?, sessaoId: Long? = null) {
     var editando by remember { mutableStateOf<Cardio?>(null) }
@@ -934,7 +980,7 @@ private fun CardioCartao(vm: TreinoViewModel, lista: List<Cardio>, quando: Long?
         val naoFiz = quando?.let { q -> vm.estado.cardios.firstOrNull { it.minutos == 0 && diaChave(it.quando) == diaChave(q) } }
         (lista + listOfNotNull(naoFiz)).distinctBy { it.id }.forEach { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Cartao2).clickable { editando = c }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Timer, null, tint = Ciano, modifier = Modifier.size(18.dp))
+                Icon(painterResource(iconeCardio(c.tipo)), null, tint = Ciano, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(if (c.minutos > 0) listOfNotNull(c.tipo.ifEmpty { null }, duracao(c.minutos)).joinToString(" · ") else "Não fiz cardio", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Text("alterar ou remover", color = Suave, fontSize = 11.sp)
@@ -1214,7 +1260,7 @@ private fun CalendarioTela(
         item {
             val subiram = vm.subiramNoMes(ano, mes)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Cargas que subiram no mês", fontWeight = FontWeight.SemiBold)
+                RotuloTreino(R.drawable.move_treino_carga, "Cargas que subiram no mês", Texto)
                 if (subiram.isEmpty()) Text("Nenhuma ainda. A comparação aparece quando você repetir um exercício na mesma máquina com mais carga.", color = Suave, fontSize = 13.sp)
                 subiram.forEach { (nome, antes, depois) ->
                     Row { Text(nome, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text("${kgBr(fmtKg(antes))} → ${kgBr(fmtKg(depois))} kg", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Verde) }
@@ -1266,7 +1312,7 @@ private fun DetalheTela(vm: TreinoViewModel, id: Long, voltar: () -> Unit) {
                             Modifier.padding(vertical = 3.dp).clip(RoundedCornerShape(50)).background(Cartao2).clickable { editarMaquina = ex }.padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Default.Settings, null, tint = Suave, modifier = Modifier.size(13.dp))
+                            Icon(painterResource(R.drawable.move_configuracoes), null, tint = Suave, modifier = Modifier.size(13.dp))
                             Spacer(Modifier.width(5.dp))
                             Text(if (mq.isEmpty()) "Vincular máquina" else mq, color = if (mq.isEmpty()) Suave else Texto, fontSize = 12.sp)
                         }
@@ -1319,7 +1365,7 @@ private fun EvolucaoTela(vm: TreinoViewModel, nome: String, voltar: () -> Unit) 
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Lima).padding(16.dp)) {
-                                Column { Text(kgBr(fmtKg(pontos.maxOf { it.second })), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = SobreAcento); Text("recorde (kg)", color = SobreAcento, fontSize = 12.sp) }
+                                Column { Text(kgBr(fmtKg(pontos.maxOf { it.second })), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = SobreAcento); RotuloTreino(R.drawable.move_treino_recorde_pessoal, "recorde (kg)", SobreAcento) }
                             }
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Cartao).padding(16.dp)) {
                                 val d = pontos.last().second - pontos.first().second
@@ -1329,7 +1375,7 @@ private fun EvolucaoTela(vm: TreinoViewModel, nome: String, voltar: () -> Unit) 
                     }
                 }
             }
-            if (registros.isNotEmpty()) item { Text("Histórico de cargas", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+            if (registros.isNotEmpty()) item { RotuloTreino(R.drawable.move_treino_historico, "Histórico de cargas", Texto) }
             items(registros.asReversed()) { registro ->
                 Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(18.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1348,18 +1394,18 @@ private fun EvolucaoTela(vm: TreinoViewModel, nome: String, voltar: () -> Unit) 
 }
 
 private val REGRAS = listOf(
-    Triple("📝", "Antes de começar", listOf(
+    Triple(R.drawable.move_treino_aquecimento, "Antes de começar", listOf(
         "Ajuste o peso para a quantidade de repetições de cada série.",
         "Alongamento e mobilidade são obrigatórios.",
         "Se precisar, faça 1 série de aquecimento com 5 a 6 repetições antes da falha.",
     )),
-    Triple("🔥", "Intensidade", listOf(
+    Triple(R.drawable.move_treino_barra_com_anilhas, "Intensidade", listOf(
         "Penúltima série: 1 a 2 repetições antes da falha.",
         "Última série: falha máxima.",
         "Falha = falha técnica. Perdeu o padrão, não insista.",
         "Cadência 2/0/3/0: descida controlada, subida mais forte. Evite força elástica na transição.",
     )),
-    Triple("❤️", "Cardio", listOf("180 min por semana, entre 130 e 140 bpm. Fracione como preferir.")),
+    Triple(R.drawable.move_treino_cardio, "Cardio", listOf("180 min por semana, entre 130 e 140 bpm. Fracione como preferir.")),
 )
 
 private fun rotuloMicro(m: Microciclo): Pair<String, Color> = when {
@@ -1412,10 +1458,12 @@ private fun InfoTela(vm: TreinoViewModel) {
                 item {
                     var aberto by rememberSaveable { mutableIntStateOf(0) }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        REGRAS.forEachIndexed { n, (emoji, titulo, regras) ->
+                        REGRAS.forEachIndexed { n, (icone, titulo, regras) ->
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Cartao).clickable { aberto = if (aberto == n) -1 else n }.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("$emoji $titulo", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                                    Image(painterResource(icone), null)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(titulo, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                                     Icon(if (aberto == n) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null, tint = Suave)
                                 }
                                 if (aberto == n) regras.forEach { Text("•  $it", color = Texto.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp)) }

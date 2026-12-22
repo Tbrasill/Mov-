@@ -97,3 +97,7 @@ As hipóteses comerciais ficam em discussão. A Íris registra riscos já presen
 - Se o plano pode ter treinos além de A a E e quantos dias por semana.
 - Limite de vídeos por exercício e por treinador.
 - Moderação do conteúdo dos vídeos enviados como "da plataforma".
+
+### Alimentação local
+
+O arquivo privado por conta `alimentacao.json` guarda planos por letra da ficha ou descanso, receitas, refeições por data local e horário, a seleção de treino do dia e a lista de compras marcada. Não compõe `Estado`, exportação do treino, backup ou documentos do Firestore. Sem alteração de regras ou índices. Consulte [Alimentação](alimentacao.md) e [Privacidade](privacidade.md).
