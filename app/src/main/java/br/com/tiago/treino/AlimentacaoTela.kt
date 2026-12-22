@@ -82,17 +82,31 @@ private fun TreinoViewModel.rotulo(chave: String) =
     }
 
 @Composable
-internal fun AtalhosDia(vm: TreinoViewModel, c: ControleAlimentar, abrir: () -> Unit) {
+internal fun AtalhosDia(vm: TreinoViewModel, c: ControleAlimentar, ir: (Tela) -> Unit) {
     var escolher by remember { mutableStateOf(false) }
+    val emAndamento = vm.estado.atual?.takeIf { diaIso(it.inicio) == c.dia }
+    val registrado = vm.estado.sessaoRegistradaNoDia(c.dia)
+    val acaoTreino = when {
+        emAndamento != null -> "Continuar treino"
+        registrado != null -> "Ver treino registrado"
+        else -> "Trocar ou marcar descanso"
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
-        listOf("Treinos", "Alimentação").forEachIndexed { i, nome ->
+        listOf("Treino de hoje", "Alimentação").forEachIndexed { i, nome ->
             Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp))
                 .background(if (i == 0) Cartao else Color(0xFFFFE9DE))
-                .clickable { if (i == 0) escolher = true else abrir() }.padding(15.dp),
+                .clickable {
+                    when {
+                        i != 0 -> ir(Tela.Alimentacao)
+                        emAndamento != null -> ir(Tela.Sessao(emAndamento.letra))
+                        registrado != null -> ir(Tela.Detalhe(registrado.id, Tela.Home))
+                        else -> escolher = true
+                    }
+                }.padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Image(painterResource(if (i == 0) R.drawable.move_treinos else R.drawable.move_alimentacao), null, Modifier.size(21.dp))
                 Text(nome, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text(if (i == 0) "Ficha atual" else "Diário e receitas", fontSize = 13.sp)
+                Text(if (i == 0) acaoTreino else "Diário e receitas", fontSize = 13.sp)
             }
         }
     }
@@ -109,7 +123,12 @@ private fun EscolherTreino(vm: TreinoViewModel, c: ControleAlimentar, fechar: ()
                 dados == null -> Text(c.erro ?: "Carregando…")
                 c.escolhaHoje(vm) == null -> Text("O treino em andamento ou já registrado define a dieta de hoje.")
                 else -> {
-                    Text("Apenas as refeições pendentes mudam. A escolha vale hoje, neste aparelho.")
+                    Text("A escolha vale só hoje, neste aparelho. A sequência da ficha e as refeições registradas são preservadas.")
+                    if (dados.dataEscolha == c.dia) {
+                        TextButton(enabled = !c.ocupado, onClick = {
+                            c.salvar(dados.removerEscolhaDoDia(c.dia), fechar)
+                        }) { Text("Remover escolha de hoje") }
+                    }
                     (vm.estado.sequencia + REPOUSO).distinct().forEach { chave ->
                         TextButton(enabled = !c.ocupado, onClick = {
                             c.salvar(dados.copy(dataEscolha = c.dia, escolha = chave)) {

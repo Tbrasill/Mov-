@@ -185,7 +185,7 @@ sealed interface Tela {
     data class Ver(val letra: String) : Tela
     data object Calendario : Tela
     data object Progresso : Tela
-    data class Detalhe(val id: Long) : Tela
+    data class Detalhe(val id: Long, val origem: Tela) : Tela
     data class Evolucao(val nome: String) : Tela
     data object Info : Tela
     data object Perfil : Tela
@@ -208,7 +208,11 @@ fun App(vm: TreinoViewModel) {
     BackHandler(enabled = tela != Tela.Home && video == null) {
         val o = origemInfo
         if (tela == Tela.Info && o != null) { origemInfo = null; tela = o; return@BackHandler }
-        tela = if (tela is Tela.Evolucao) anterior else if (tela is Tela.Detalhe) Tela.Calendario else Tela.Home
+        tela = when (val atual = tela) {
+            is Tela.Evolucao -> anterior
+            is Tela.Detalhe -> atual.origem
+            else -> Tela.Home
+        }
     }
     val comBarra = tela is Tela.Home || tela == Tela.Calendario || tela == Tela.Info || tela == Tela.Progresso
     val relogio = when (tela) {
@@ -221,10 +225,10 @@ fun App(vm: TreinoViewModel) {
         when (val t = tela) {
             Tela.Home -> Home(vm, comida, ::ir) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
             Tela.Alimentacao -> AlimentacaoTela(vm, comida) { tela = Tela.Home }
-            is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }, { ir(Tela.Detalhe(it)) }) { quando -> vm.iniciar(t.letra, quando); tela = Tela.Sessao(t.letra) }
+            is Tela.Ver -> VerTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) }, { ir(Tela.Detalhe(it, t)) }) { quando -> vm.iniciar(t.letra, quando); tela = Tela.Sessao(t.letra) }
             is Tela.Sessao -> SessaoTela(vm, t.letra, { tela = Tela.Home }, { ex, tec -> video = ex to tec }, { ir(Tela.Evolucao(it)) })
-            Tela.Calendario -> CalendarioTela(vm, mesCalendario, diaCalendario, { tela = Tela.Detalhe(it) }, { tela = Tela.Sessao(it) }) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
-            is Tela.Detalhe -> DetalheTela(vm, t.id) { tela = Tela.Calendario }
+            Tela.Calendario -> CalendarioTela(vm, mesCalendario, diaCalendario, { tela = Tela.Detalhe(it, Tela.Calendario) }, { tela = Tela.Sessao(it) }) { letra, quando -> vm.iniciar(letra, quando); tela = Tela.Sessao(letra) }
+            is Tela.Detalhe -> DetalheTela(vm, t.id) { tela = t.origem }
             is Tela.Evolucao -> EvolucaoTela(vm, t.nome) { tela = anterior }
             Tela.Progresso -> ProgressoTela(vm, abaProgresso, { abaProgresso = it }) { ir(Tela.Evolucao(it)) }
             Tela.Info -> InfoTela(vm)
@@ -326,7 +330,7 @@ private fun Home(vm: TreinoViewModel, comida: ControleAlimentar, ir: (Tela) -> U
         }
         item { MicroCartao(vm) }
         item { SemanaFaixa(vm, ir) }
-        item { AtalhosDia(vm, comida) { ir(Tela.Alimentacao) } }
+        item { AtalhosDia(vm, comida, ir) }
         if (escolha == REPOUSO && atual == null) {
             item { RotuloTreino(R.drawable.move_treino_descanso, "Hoje · Descanso", Texto) }
         } else item { ProximoCartao(vm, letra, ir) { escolhendoDia = true } }
@@ -397,7 +401,7 @@ private fun SemanaFaixa(vm: TreinoViewModel, ir: (Tela) -> Unit) {
                     Modifier.size(40.dp).clip(CircleShape)
                         .background(if (ultimo != null) corTreino(ultimo.letra) else Cartao)
                         .border(1.5.dp, if (chaveDia == hoje) Lima else Cartao2, CircleShape)
-                        .clickable { if (ultimo != null) ir(Tela.Detalhe(ultimo.id)) else ir(Tela.Calendario) },
+                        .clickable { if (ultimo != null) ir(Tela.Detalhe(ultimo.id, Tela.Home)) else ir(Tela.Calendario) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

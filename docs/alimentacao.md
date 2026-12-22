@@ -10,7 +10,9 @@ Implementação Android da proposta local de 132be8a, adaptada às decisões pos
 4. Em **Hoje → Ver refeições**, confirme, ajuste ou desfaça o registro. Uma refeição sem plano também pode ser registrada. O resumo soma apenas o consumo do dia. Depois de uma troca de dieta, as refeições já registradas continuam com a composição original.
 5. Em **Compras**, marque ingredientes das refeições pendentes de hoje. As quantidades são proporcionais ao peso da receita utilizado. A lista distingue estados de preparo. O peso de um alimento cozido não representa o peso cru a comprar.
 
-**Treinos** permite escolher o treino de hoje ou marcar descanso local sem alterar a sequência do microciclo ou o calendário sincronizado. A dieta segue primeiro a sessão ativa de hoje, depois a última concluída hoje, depois a escolha local do dia, o motivo Descanso no calendário e, por fim, a próxima ficha sugerida. Um treino lançado para outra data não conta como sessão de hoje. O atalho de alimentação continua acessível nos dias de descanso.
+O atalho **Treino de hoje** e a seleção em **Alimentação → Hoje** usam a mesma escolha. Antes de iniciar, escolha qualquer treino da ficha ou marque **Não vou treinar hoje**. Use **Remover escolha de hoje** para voltar ao que estava previsto pelo calendário ou pela ficha. A escolha é local, dura um dia e preserva a sequência do microciclo, o calendário sincronizado e as refeições já registradas.
+
+Se houver um treino em andamento ou concluído na data, o atalho da tela inicial dá acesso à sessão ou ao registro. A dieta usa a sessão ativa de hoje, depois a última concluída hoje, a escolha local do dia, o motivo Descanso no calendário e, por fim, a próxima ficha sugerida. Um treino lançado para outra data não conta como sessão de hoje. Se houver somente um plano diário da conta, ele vale para toda a ficha e para o descanso. Um plano específico de treino ou descanso tem prioridade no dia correspondente.
 
 ## Origem e limites
 
