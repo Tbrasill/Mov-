@@ -1,7 +1,6 @@
 package br.com.tiago.treino
 
 import android.app.Application
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,6 +8,8 @@ import androidx.lifecycle.AndroidViewModel
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import com.google.android.gms.tasks.Tasks
@@ -19,7 +20,6 @@ import kotlinx.coroutines.tasks.await
 import androidx.lifecycle.viewModelScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.text.Normalizer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -142,11 +142,16 @@ fun descansoSegundos(s: String): Int {
 fun noDia(base: Long, ano: Int, mes: Int, dia: Int): Long =
     java.util.Calendar.getInstance().apply { timeInMillis = base; set(ano, mes, dia) }.timeInMillis
 
-class TreinoViewModel(app: Application) : AndroidViewModel(app) {
+class TreinoViewModel(
+    app: Application,
+    private val titular: String,
+    val arquivos: ArquivosConta,
+    estadoInicial: Estado,
+) : AndroidViewModel(app) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
-    private val arquivo = File(app.filesDir, "estado.json")
+    private val arquivo = arquivos.estado
 
-    private val arquivoPlano = File(app.filesDir, "plano_remoto.json")
+    private val arquivoPlano = arquivos.plano
     private val planoAssets: Plano = app.assets.open("plano.json").bufferedReader().use { json.decodeFromString(it.readText()) }
 
     /** Plano: o último baixado do Firestore (guardado no celular) ou, na primeira vez/sem conexão, o que vem no app. */
@@ -157,24 +162,17 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     private val historico: Map<String, List<HistItem>> =
         app.assets.open("historico.json").bufferedReader().use { json.decodeFromString(it.readText()) }
 
-    var estado by mutableStateOf(carregar())
+    var estado by mutableStateOf(estadoInicial)
         private set
-
-    private fun carregar(): Estado = try {
-        if (arquivo.exists()) json.decodeFromString(arquivo.readText()) else Estado()
-    } catch (_: Exception) {
-        Estado()
-    }
 
     private fun salvar(nova: Estado, carimbar: Boolean = true) {
         val novo = if (carimbar) nova.copy(atualizadoEm = System.currentTimeMillis()) else nova
         estado = novo
         if (carimbar) agendarEnvio()
         try {
-            val tmp = File(arquivo.parentFile, "estado.json.tmp")
-            tmp.writeText(json.encodeToString(Estado.serializer(), novo))
-            tmp.renameTo(arquivo)
+            arquivos.gravar(arquivo, json.encodeToString(Estado.serializer(), novo))
         } catch (_: Exception) {
+            SyncStatus.texto = "Falha ao salvar no aparelho. Confira o espaço disponível."
         }
     }
 
@@ -186,33 +184,57 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     private var aviso: Job? = null
     private val enviados = mutableMapOf<Long, Int>()
     private var hashUsuario = 0
-    private var planoIdAtual = "treino-12-tiago"
-    private fun uid() = FirebaseAuth.getInstance().currentUser?.uid
+    private var planoIdAtual: String? = null
+    private val auth = FirebaseAuth.getInstance()
+    private fun uid() = auth.currentUser?.takeIf { it.isEmailVerified && it.uid == titular }?.uid
+
+    private val observarConta = FirebaseAuth.AuthStateListener {
+        tarefaSync?.cancel()
+        debounce?.cancel()
+        aviso?.cancel()
+        reconciliado = false
+        enviados.clear()
+        hashUsuario = 0
+        if (uid() != null) iniciarSync()
+    }
 
     init {
-        FirebaseAuth.getInstance().addAuthStateListener {
-            reconciliado = false; enviados.clear(); hashUsuario = 0
-            if (it.currentUser != null) iniciarSync() else SyncStatus.texto = "Entre para ativar o backup"
-        }
+        auth.addAuthStateListener(observarConta)
+    }
+
+    override fun onCleared() {
+        auth.removeAuthStateListener(observarConta)
+        super.onCleared()
     }
 
     private fun iniciarSync() {
         tarefaSync?.cancel()
         tarefaSync = viewModelScope.launch {
             while (!reconciliado && uid() != null) {
-                try { reconciliar(); reconciliado = true } catch (e: Exception) {
+                try {
+                    reconciliar()
+                    reconciliado = true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (e is FirebaseFirestoreException && e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                        SyncStatus.texto = "Conta sem acesso ao backup. Os treinos continuam neste aparelho."
+                        return@launch
+                    }
                     SyncStatus.texto = "Sem conexão: o backup será feito quando a internet voltar."
                     delay(30_000)
                 }
             }
-            if (reconciliado) { enviar(); atualizarPlano() }
+            if (reconciliado && uid() != null) { enviar(); atualizarPlano() }
         }
     }
 
     private fun atualizarPlano() {
+        val id = planoIdAtual ?: return
         viewModelScope.launch {
             try {
-                val novo = baixarPlano(db, planoIdAtual)
+                val novo = baixarPlano(db, id)
+                if (uid() == null) return@launch
                 if (novo != plano) {
                     plano = novo
                     try { arquivoPlano.writeText(json.encodeToString(Plano.serializer(), novo)) } catch (_: Exception) {}
@@ -237,7 +259,10 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val u = uid() ?: return
         val ref = db.collection("usuarios").document(u)
         val doc = ref.get(Source.SERVER).await()
+        check(doc.exists() && doc.getBoolean("ativo") != false && uid() == u)
+        planoIdAtual = doc.getString("planoId")
         val remotas = ref.collection("sessoes").get(Source.SERVER).await().documents.mapNotNull { d -> d.data?.let { mapaParaSessao(it) } }
+        check(uid() == u)
         val locais = estado.sessoes.associateBy { it.id }
         val apagadas = estado.apagadas.toSet()
         val uniao = (locais.values + remotas.filter { it.id !in locais && it.id !in apagadas }).sortedBy { it.inicio }
@@ -249,34 +274,28 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val motivosRem = (doc.get("motivos") as? Map<*, *>)?.entries?.associate { it.key.toString() to it.value.toString() }.orEmpty()
         val motivos = if ((doc.getLong("atualizadoEm") ?: 0) > estado.atualizadoEm) estado.motivos + motivosRem else motivosRem + estado.motivos
         var novo = estado.copy(sessoes = uniao, cardios = cardios, cardiosApagados = cardiosFora.toList(), motivos = motivos)
-        if (doc.exists()) {
-            doc.getString("planoId")?.let { planoIdAtual = it }
-            val remAt = doc.getLong("atualizadoEm") ?: 0
-            if (remAt > estado.atualizadoEm) {
-                novo = novo.copy(
-                    sequencia = (doc.get("sequencia") as? List<*>)?.map { it.toString() }?.takeIf { it.isNotEmpty() } ?: estado.sequencia,
-                    proximo = doc.getLong("proximo")?.toInt() ?: estado.proximo,
-                    microciclo = doc.getLong("microciclo")?.toInt() ?: estado.microciclo,
-                    atual = (doc.get("atual") as? Map<*, *>)?.let { m -> mapaParaSessao(m.entries.associate { it.key.toString() to it.value }) },
-                    atualizadoEm = remAt,
-                )
-            }
-        } else {
-            val user = FirebaseAuth.getInstance().currentUser
-            ref.set(mapOf("papel" to "aluno", "treinadorId" to "gabriel", "planoId" to "treino-12-tiago", "email" to user?.email, "criadoEm" to System.currentTimeMillis())).await()
+        val remAt = doc.getLong("atualizadoEm") ?: 0
+        if (remAt > estado.atualizadoEm) {
+            novo = novo.copy(
+                sequencia = (doc.get("sequencia") as? List<*>)?.map { it.toString() }?.takeIf { it.isNotEmpty() } ?: estado.sequencia,
+                proximo = doc.getLong("proximo")?.toInt() ?: estado.proximo,
+                microciclo = doc.getLong("microciclo")?.toInt() ?: estado.microciclo,
+                atual = (doc.get("atual") as? Map<*, *>)?.let { m -> mapaParaSessao(m.entries.associate { it.key.toString() to it.value }) },
+                atualizadoEm = remAt,
+            )
         }
         salvar(novo, carimbar = false)
         remotas.forEach { enviados[it.id] = it.paraMapa().toString().hashCode() }
     }
 
     private fun enviar() {
-        val user = FirebaseAuth.getInstance().currentUser ?: return
+        val user = auth.currentUser?.takeIf { it.uid == titular && it.isEmailVerified } ?: return
         if (!reconciliado) return
         val ref = db.collection("usuarios").document(user.uid)
         val e = estado
         val tarefas = mutableListOf<com.google.android.gms.tasks.Task<*>>()
         val campos = mapOf(
-            "nome" to Perfil.nome(getApplication(), user.displayName), "email" to user.email, "sequencia" to e.sequencia,
+            "nome" to Perfil.nome(arquivos, user.displayName), "email" to user.email, "sequencia" to e.sequencia,
             "proximo" to e.proximo.toLong(), "microciclo" to e.microciclo.toLong(), "atualizadoEm" to e.atualizadoEm, "atual" to e.atual?.paraMapa(),
             "cardios" to e.cardios.map { it.paraMapa() }, "cardiosApagados" to e.cardiosApagados, "motivos" to e.motivos,
         )
@@ -298,10 +317,12 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         aviso?.cancel()
         aviso = viewModelScope.launch { delay(8000); SyncStatus.texto = "Aguardando conexão para enviar o backup." }
         Tasks.whenAll(tarefas).addOnSuccessListener {
+            if (uid() == null) return@addOnSuccessListener
             aviso?.cancel()
             SyncStatus.texto = "Backup em dia · " + SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date())
             if (e.apagadas.isNotEmpty()) salvar(estado.copy(apagadas = estado.apagadas - e.apagadas.toSet()), carimbar = false)
         }.addOnFailureListener {
+            if (uid() == null) return@addOnFailureListener
             aviso?.cancel()
             SyncStatus.texto = "Não foi possível enviar o backup (será tentado de novo)."
             hashUsuario = 0; enviados.clear()

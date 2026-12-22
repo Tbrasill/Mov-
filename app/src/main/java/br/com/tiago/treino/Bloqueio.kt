@@ -23,7 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -47,7 +47,7 @@ object Bloqueio {
 /** Pede a biometria (ou o PIN) do aparelho antes de mostrar o conteúdo. Aparelho sem bloqueio de tela entra direto. */
 @Composable
 fun ExigirBiometria(conteudo: @Composable () -> Unit) {
-    val atividade = LocalContext.current as FragmentActivity
+    val atividade = LocalActivity.current as FragmentActivity
     val protege = BiometricManager.from(atividade).canAuthenticate(METODOS) == BiometricManager.BIOMETRIC_SUCCESS
     if (Bloqueio.liberado || !protege) { conteudo(); return }
 

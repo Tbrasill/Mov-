@@ -56,7 +56,11 @@ fun rememberUsuario(): State<FirebaseUser?> {
     return estado
 }
 
-fun sair() = FirebaseAuth.getInstance().signOut()
+fun sair() {
+    Cronometro.parar()
+    SyncStatus.texto = "Entre para ativar o backup"
+    FirebaseAuth.getInstance().signOut()
+}
 
 private fun mensagemErro(e: Exception): String = when {
     e is FirebaseNetworkException -> "Sem conexão com a internet."
@@ -68,7 +72,7 @@ private fun mensagemErro(e: Exception): String = when {
         "ERROR_TOO_MANY_REQUESTS" -> "Muitas tentativas. Tente de novo em alguns minutos."
         else -> "Não foi possível concluir (${e.errorCode})."
     }
-    else -> "Não foi possível concluir: ${e.localizedMessage ?: e.javaClass.simpleName}"
+    else -> "Não foi possível concluir. Confira sua conexão e tente novamente."
 }
 
 private const val SO_AUTORIZADA = "Este app é de uso pessoal e só aceita a conta autorizada."
@@ -96,6 +100,20 @@ fun LoginTela() {
         }
     }
 
+    suspend fun validarConta(usuario: FirebaseUser?) {
+        if (usuario == null || !usuario.email.equals(CONTA_AUTORIZADA, true)) {
+            auth.signOut()
+            erro = SO_AUTORIZADA
+        } else if (!usuario.isEmailVerified) {
+            try {
+                usuario.sendEmailVerification().await()
+                aviso = "Confirme o link enviado ao seu e-mail e entre novamente."
+            } finally {
+                auth.signOut()
+            }
+        }
+    }
+
     fun google() {
         val activity = ctx as Activity
         val id = ctx.resources.getIdentifier("default_web_client_id", "string", ctx.packageName)
@@ -103,11 +121,16 @@ fun LoginTela() {
         rodar {
             val opcao = GetSignInWithGoogleOption.Builder(ctx.getString(id)).build()
             val pedido = GetCredentialRequest.Builder().addCredentialOption(opcao).build()
-            val cred = CredentialManager.create(activity).getCredential(activity, pedido).credential
+            val cred = try {
+                CredentialManager.create(activity).getCredential(activity, pedido).credential
+            } catch (_: androidx.credentials.exceptions.NoCredentialException) {
+                erro = "Adicione a conta Google ao aparelho ou entre com e-mail e senha."
+                return@rodar
+            }
             if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val g = GoogleIdTokenCredential.createFrom(cred.data)
                 val r = auth.signInWithCredential(GoogleAuthProvider.getCredential(g.idToken, null)).await()
-                if (r.user?.email != CONTA_AUTORIZADA) { auth.signOut(); erro = SO_AUTORIZADA }
+                validarConta(r.user)
             } else erro = "Credencial inesperada."
         }
     }
@@ -117,7 +140,7 @@ fun LoginTela() {
         if (!autorizado()) { erro = SO_AUTORIZADA; return }
         rodar {
             val r = auth.signInWithEmailAndPassword(email.trim(), senha).await()
-            if (!r.user?.email.equals(CONTA_AUTORIZADA, ignoreCase = true)) { auth.signOut(); erro = SO_AUTORIZADA }
+            validarConta(r.user)
         }
     }
 
@@ -127,8 +150,8 @@ fun LoginTela() {
         rodar {
             val r = auth.createUserWithEmailAndPassword(email.trim(), senha).await()
             r.user?.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(nome.trim()).build())?.await()
-            Perfil.salvarNome(ctx, nome)
-            r.user?.sendEmailVerification()
+            criar = false
+            validarConta(r.user)
         }
     }
 
