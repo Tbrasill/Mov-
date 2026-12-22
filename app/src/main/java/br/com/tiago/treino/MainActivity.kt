@@ -325,7 +325,6 @@ private fun Home(vm: TreinoViewModel, comida: ControleAlimentar, ir: (Tela) -> U
                 Avatar(46.dp) { ir(Tela.Perfil) }
             }
         }
-        item { MicroCartao(vm) }
         item { SemanaFaixa(vm, ir) }
         item { AtalhosDia(vm, comida, ir) }
         if (escolha == REPOUSO && atual == null) {
@@ -353,29 +352,6 @@ private fun Home(vm: TreinoViewModel, comida: ControleAlimentar, ir: (Tela) -> U
     }
     if (escolhendoDia) DiaDialog(letra, { escolhendoDia = false }) { comecar(letra, it) }
     if (cardio) CardioDialog(vm, editarCardio, System.currentTimeMillis(), null) { cardio = false }
-}
-
-@Composable
-private fun MicroCartao(vm: TreinoViewModel) {
-    val e = vm.estado
-    val total = e.sequencia.size
-    val feitos = e.sequencia.count { vm.feitoNoMicro(it) != null }
-    val faltam = total - feitos
-    val previsao = vm.previsaoMicro()
-    val abrirOrient = LocalAbrirOrientacoes.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).clickable { abrirOrient() }.padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("MICROCICLO ${e.microciclo.coerceAtMost(vm.totalMicrociclos)} DE ${vm.totalMicrociclos}", color = Lima, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-            Text("$feitos/$total treinos", color = Suave, fontSize = 12.sp)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
-            for (n in 1..total) Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(50)).background(if (n <= feitos) Lima else Cartao2))
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("${if (faltam == 1) "Falta 1 treino" else "Faltam $faltam treinos"} · previsão: ${dia(previsao)}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        vm.avisoPendente?.let { Text(it, color = Laranja, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
-    }
 }
 
 /** Semana de segunda a domingo: o dia treinado mostra a letra; o ponto azul-claro marca cardio. */
