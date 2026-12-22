@@ -311,7 +311,9 @@ private fun Home(vm: TreinoViewModel, comida: ControleAlimentar, ir: (Tela) -> U
     val e = vm.estado
     val atual = e.atual
     val escolha = comida.escolhaHoje(vm)
-    val letra = atual?.letra ?: escolha?.takeUnless { it == REPOUSO } ?: vm.sugerido
+    val sugerido = vm.sugerido
+    val escolhaManual = escolha?.takeUnless { it == REPOUSO || it == sugerido }
+    val letra = atual?.letra ?: escolhaManual ?: sugerido
     var escolhendoDia by remember { mutableStateOf(false) }
     var cardio by remember { mutableStateOf(false) }
     var editarCardio by remember { mutableStateOf<Cardio?>(null) }
@@ -328,7 +330,7 @@ private fun Home(vm: TreinoViewModel, comida: ControleAlimentar, ir: (Tela) -> U
         item { AtalhosDia(vm, comida, ir) }
         if (escolha == REPOUSO && atual == null) {
             item { RotuloTreino(R.drawable.move_treino_descanso, "Hoje · Descanso", Texto) }
-        } else item { ProximoCartao(vm, letra, ir) { escolhendoDia = true } }
+        } else item { ProximoCartao(vm, letra, escolhaManual != null, ir) { escolhendoDia = true } }
         item { OutrosTreinos(vm, if (escolha == REPOUSO) "" else letra, ir) }
         item {
             val hoje = diaChave(System.currentTimeMillis())
@@ -412,12 +414,17 @@ private fun SemanaFaixa(vm: TreinoViewModel, ir: (Tela) -> Unit) {
 }
 
 @Composable
-private fun ProximoCartao(vm: TreinoViewModel, letra: String, ir: (Tela) -> Unit, comecar: () -> Unit) {
+private fun ProximoCartao(vm: TreinoViewModel, letra: String, escolhidoParaHoje: Boolean, ir: (Tela) -> Unit, comecar: () -> Unit) {
     val atual = vm.estado.atual
     val cor = Color(0xFF252422)
     val abrir = { ir(if (atual != null) Tela.Sessao(letra) else Tela.Ver(letra)) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(cor).clickable { abrir() }.padding(18.dp)) {
-        Text(if (atual != null) "EM ANDAMENTO" else "PRÓXIMO TREINO", color = sobre(cor).copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+        val titulo = when {
+            atual != null -> "EM ANDAMENTO"
+            escolhidoParaHoje -> "TREINO ESCOLHIDO PARA HOJE"
+            else -> "PRÓXIMO TREINO"
+        }
+        Text(titulo, color = sobre(cor).copy(alpha = 0.75f), fontSize = 12.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(nomeBonito(vm.treino(letra)?.nome.orEmpty()), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)

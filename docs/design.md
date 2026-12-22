@@ -15,7 +15,7 @@ Este guia reúne a identidade do Movê, os padrões de tela e os caminhos de ida
 
 | Área | Decisão de design |
 | --- | --- |
-| Início | Faixa da semana, atalhos em cartões com ícones, destaque do próximo treino e cardio quando disponível. Mantenha os demais indicadores do relógio em Evolução. Identifique se o atalho do dia troca o treino, retoma a sessão ou abre o registro. |
+| Início | Faixa da semana, atalhos em cartões com ícones, destaque do próximo treino e cardio quando disponível. Mantenha os demais indicadores do relógio em Evolução. Identifique se o atalho do dia troca o treino, retoma a sessão ou abre o registro. Quando a escolha manual difere da sugestão da ficha, o cartão indica **Treino escolhido para hoje**. |
 | Treino | Ficha, sessão ativa e registro concluído são etapas distintas. Mostre letra e nome da ficha, estado do treino e ação adequada. Fechar a tela preserva a sessão. Finalizar ou descartar requer ação explícita. |
 | Evolução | Organize em abas. O detalhe do exercício mantém o histórico de cargas com as datas. Mostre indicadores do relógio apenas quando a categoria correspondente estiver ativada. |
 | Perfil | Nome, nascimento, peso e altura ficam em Dados pessoais. Em Integrações, liste por tipo de dispositivo, como relógio e balança. Na lista de um tipo, destaque o conectado acima das demais opções. A seleção abre a configuração do dispositivo. Categorias como sono e frequência cardíaca são opcionais. |
