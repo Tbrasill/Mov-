@@ -35,6 +35,9 @@ Os caminhos Kotlin abaixo são relativos a `app/src/main/java/br/com/tiago/trein
 
 | Fluxo e finalidade | Dados e destino observados | Evidência e pontos a confirmar |
 |---|---|---|
+| Mi Fitness via Health Connect, opcional por categoria | Cardio a partir de exercícios, frequência cardíaca, sono, passos, distância e calorias ativas de com.xiaomi.wearable. Leitura em primeiro plano após adesão, limitada aos últimos sete dias e à noite do primeiro despertar. Detalhe por horário do treino com busca de cardio próximo. Sem rotas, escrita ou acesso ampliado | MiFitness.kt, DadosMi.kt, LeituraMi.kt, Relogio.kt e PainelRelogio.kt. Só escolhas em mi-fitness.ativo por UID. Resumos em memória descartados ao pausar ou sair. Sem envio ao Firebase, relatórios ou diagnósticos explícitos. Desconectar limpa as escolhas. Revogar no Health Connect encerra a permissão do app. A origem é preservada |
+| Evolução de treino | Frequência semanal, volume das séries com carga e repetições, máximos e variação de carga das séries marcadas | Progresso.kt usa sessões já registradas. Sem nova persistência, sincronização ou dependência do relógio |
+| Dados físicos opcionais para consulta pessoal | Idade declarada em anos completos, peso em kg e altura em cm. Apenas valores atuais em medidas.json, no diretório privado por UID, excluído do backup e da transferência | Perfil.kt e Medidas.kt. O usuário edita ou apaga cada valor e salva. Os dados permanecem no aparelho ao sair da conta e se perdem ao limpar o armazenamento. Ficam fora de sincronização, relatórios e diagnósticos explícitos |
 | Identificação e acesso | Conta Google, e-mail, UID e nome via Firebase Auth. Nome e foto personalizados no dispositivo | Login.kt e Perfil.kt. Conferir descarte das preferências e de perfil.jpg ao remover uma conta |
 | Plano e continuidade do treino | Plano em cache, histórico, cardio, motivos e estado local. Nome, e-mail, progresso e sessões sincronizados em usuarios/{uid} e sua subcoleção sessoes | Data.kt e Sync.kt. Avaliar necessidade de cada campo e informações de saúde em relatos livres |
 | Controle de acesso | Leitura de perfil e sessões pelo titular habilitado. Acesso privilegiado de servidor depende de IAM | firestore.rules. Conferir regras implantadas, necessidade do acesso administrativo e segregação por conta |
@@ -58,6 +61,12 @@ Antes de ampliar o uso, esclarecer se o tratamento é exclusivamente particular 
 Referências para análise de aplicabilidade, dados sensíveis, princípios, direitos, registros, segurança e impacto. [Lei 13.709/2018, arts. 4º a 7º, 9º, 11, 15 a 18, 33, 37, 38 e 46](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm) · [Orientações da ANPD sobre RIPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/relatorio-de-impacto-a-protecao-de-dados-pessoais-ripd)
 
 ## Histórico
+
+- 22/12/2026 — 0.5.2. Cada categoria exige escolha da conta e permissão do sistema. Sem migração automática de autorizações. A tela Perfil deixa de exibir status de backup. A sincronização de registros manuais continua. A associação do relógio por horário é estimada e divergências de classificação ou registros incompletos podem alterar totais. Conferir isolamento e permissões parciais em aparelho. Ver [roteiro de validação](relogio.md).
+
+- 22/12/2026 — Mi Fitness em uso pessoal. A permissão Android vale para o aplicativo no perfil do dispositivo. A adesão é separada por conta do Movê. Há risco de dados de outro titular em aparelho compartilhado e de coincidência de horários. Conferir titular, origem e horários antes de interpretar o resumo. Reavaliar antes de ampliar público, fontes, retenção ou compartilhamento.
+
+- 22/12/2026 — Perfil físico opcional conforme mensagem 05, seções 4.1 e 4.2. A idade é atualizada manualmente. Risco residual de exposição em sessão desbloqueada. Reavaliar antes de sincronizar, criar histórico ou compartilhar com profissionais.
 
 - 0.5.0 — Revisão de migração por UID, backup, isolamento das sessões, distribuição interna e auditoria de vínculos. Referência na mensagem 05, seções 5, 10, 12 e 13.
 
