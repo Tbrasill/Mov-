@@ -5,6 +5,8 @@ import java.text.Normalizer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 internal const val REPOUSO = "descanso"
 internal val horarios = listOf("Café da manhã", "Lanche da manhã", "Almoço", "Lanche da tarde", "Jantar", "Ceia")
@@ -110,5 +112,17 @@ internal class ArquivoAlimentar(private val conta: ArquivosConta) {
         if (dados == null) {
             for (arquivo in listOf(File(destino.path + ".tmp"), destino)) check(!arquivo.exists() || arquivo.delete())
         } else conta.gravar(destino, Json.encodeToString(dados))
+    }
+
+    fun apagarDadosAlimentares(dia: String): DiarioAlimentar = synchronized(ArquivoAlimentar::class.java) {
+        // A exclusão também é oferecida quando um campo do diário impede a leitura completa.
+        val campos = runCatching { Json.parseToJsonElement(destino.readText()) as? JsonObject }.getOrNull()
+        fun texto(chave: String) = (campos?.get(chave) as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val escolha = texto("escolha")?.takeIf { it.isNotBlank() }
+        val restante = if (texto("dataEscolha") == dia && escolha != null) {
+            DiarioAlimentar(dataEscolha = dia, escolha = escolha)
+        } else null
+        salvar(restante)
+        restante ?: DiarioAlimentar()
     }
 }

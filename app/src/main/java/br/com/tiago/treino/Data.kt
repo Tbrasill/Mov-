@@ -116,6 +116,21 @@ data class Estado(
     val motivos: Map<String, String> = emptyMap(),
 )
 
+internal fun Estado.treinoSugerido(): String {
+    if (sequencia.isEmpty()) return "A"
+    val inicio = proximo.coerceAtLeast(0) % sequencia.size
+    val concluidos = sessoes.asSequence()
+        .filter { it.microciclo == microciclo }
+        .map { it.letra }
+        .toSet()
+
+    // O histórico e o índice de continuidade podem vir de sincronizações diferentes.
+    return sequencia.indices.asSequence()
+        .map { sequencia[(inicio + it) % sequencia.size] }
+        .firstOrNull { it !in concluidos }
+        ?: sequencia[inicio]
+}
+
 /** Meta de cardio do plano do Gabriel: minutos por semana. */
 const val META_CARDIO_SEMANA = 180
 val MOTIVOS = listOf("Descanso", "Dor", "Doença", "Viagem")
@@ -357,7 +372,7 @@ class TreinoViewModel(
     fun treino(letra: String): Treino? = plano.treinos.firstOrNull { it.letra == letra }
 
     val sugerido: String
-        get() = estado.sequencia.getOrNull(estado.proximo % estado.sequencia.size.coerceAtLeast(1)) ?: "A"
+        get() = estado.treinoSugerido()
 
     /** Treino desta letra já finalizado no microciclo atual (o mais recente). */
     fun feitoNoMicro(letra: String): Sessao? = estado.sessoes.lastOrNull { it.letra == letra && it.microciclo == estado.microciclo }

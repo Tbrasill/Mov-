@@ -15,15 +15,15 @@ Este guia reúne a identidade do Movê, os padrões de tela e os caminhos de ida
 
 | Área | Decisão de design |
 | --- | --- |
-| Início | Faixa da semana, atalhos em cartões com ícones, destaque do próximo treino e cardio quando disponível. Mantenha os demais indicadores do relógio em Evolução. Identifique se o atalho do dia troca o treino, retoma a sessão ou abre o registro. |
-| Treino | Ficha, sessão ativa e registro concluído são etapas distintas. Mostre letra e nome da ficha, estado do treino e ação adequada. Fechar a tela preserva a sessão. Finalizar ou descartar requer ação explícita. |
+| Início | Faixa da semana logo abaixo do cabeçalho, atalhos com ícones, destaque do próximo treino e cardio quando disponível. O resumo do microciclo fica nas telas de treino. Mantenha os demais indicadores do relógio em Evolução. Identifique se o atalho do dia troca o treino, retoma a sessão ou abre o registro. Quando a escolha manual difere da sugestão da ficha, o cartão indica **Treino escolhido para hoje**. |
+| Treino | Ficha, sessão ativa e registro concluído são etapas distintas. A ficha e a sessão exibem o resumo do microciclo. Mostre letra e nome da ficha, estado do treino e ação adequada. Fechar a tela preserva a sessão. Finalizar ou descartar requer ação explícita. |
 | Evolução | Organize em abas. O detalhe do exercício mantém o histórico de cargas com as datas. Mostre indicadores do relógio apenas quando a categoria correspondente estiver ativada. |
 | Perfil | Nome, nascimento, peso e altura ficam em Dados pessoais. Em Integrações, liste por tipo de dispositivo, como relógio e balança. Na lista de um tipo, destaque o conectado acima das demais opções. A seleção abre a configuração do dispositivo. Categorias como sono e frequência cardíaca são opcionais. |
-| Alimentação | **Hoje** é o diário. **Guia** é a consulta dos planos, quantidades e nutrientes. **Receitas** e **Compras** têm espaços próprios na barra inferior. A escolha do treino é a mesma no Início e em Hoje. O plano específico vale para seu treino ou descanso. O plano diário único cobre os demais dias. |
+| Alimentação | **Hoje** é o diário. **Guia** é a consulta dos planos, quantidades e nutrientes. **Receitas** e **Compras** têm espaços próprios na barra inferior. A escolha do treino só é alterada no Início. Hoje exibe o treino e usa o plano correspondente. O plano específico vale para seu treino ou descanso. O plano diário único cobre os demais dias. |
 
 ### Prévia aprovada de Alimentação
 
-Em **Hoje**, use o cabeçalho com data e seletor de treino, cartão escuro com calorias consumidas frente ao previsto e lista cronológica. Destaque a próxima refeição pendente. O seletor abre todas as fichas válidas e a opção de descanso.
+Em **Hoje**, use o cabeçalho com data e identificação do treino, cartão escuro com calorias consumidas frente ao previsto e lista cronológica. Destaque a próxima refeição pendente. O treino exibido é informativo. Todas as fichas válidas e a opção de descanso ficam no atalho **Início → Treino de hoje**.
 
 No **Guia**, mostre os planos como opções de consulta, com total diário e número de refeições. Ao abrir um plano, mostre energia, macros, micros disponíveis e cardápio. Cada refeição detalha os alimentos e suas quantidades. As ações de marcar, ajustar ou desfazer consumo pertencem ao diário.
 
