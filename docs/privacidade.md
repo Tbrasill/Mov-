@@ -77,3 +77,11 @@ Referências para análise de aplicabilidade, dados sensíveis, princípios, dir
 - 21/12/2026 — Incorporação da conversa ao plano e aos dois perfis da Íris. A revisão passa a distinguir correções atuais de recomendações para uma eventual expansão. A mudança trata da documentação e das instruções de revisão.
 
 - 21/12/2026 — Criação dos perfis e instruções de revisão. A mudança de governança acrescenta orientação para minimizar dados nos pareceres. O inventário e os riscos acima refletem a leitura inicial do app, com validação operacional pendente.
+
+## Alimentação e seleção local do treino · 22/12/2026
+
+Revisão de Íris, com referência às mensagens 01, 05 e 07 da conversa de origem. O módulo opcional combina treino, data e alimentação para organizar os planos pessoais e estimar nutrientes. Os usuários podem registrar ingredientes, pesos, receitas, preparo livre, compras e consumo. Tratar o conjunto como potencialmente sensível. Não registrar condições pessoais no texto do preparo.
+
+- **Localização e fluxo** — Alimentacao.kt e AlimentacaoTela.kt usam ArquivosConta.alimentacao em noBackupFilesDir por conta. O módulo consulta a sessão e o calendário do treino sem sincronizar o diário, as compras ou a escolha local. Sem novas permissões ou inclusão destes campos em telemetria. O Crashlytics de release continua sujeito aos riscos descritos no inventário. O catálogo alimentar é estático, independente do usuário.
+- **Retenção** — Os dados ficam no aparelho após sair da conta, até a exclusão em Alimentação → Hoje → Dados, exclusão e fonte nutricional, a limpeza dos dados ou a desinstalação. A exclusão remove também o arquivo temporário. Uma leitura inválida preserva o arquivo e oferece exclusão confirmada. O app não recupera esses dados em outro aparelho.
+- **Riscos** — Exposição em dispositivo desbloqueado ou comprometido, inferências sobre saúde e perda local. A separação por conta e a área privada reduzem o risco de acesso cruzado. O hash do identificador não cifra o conteúdo. Risco residual moderado. Confirmar o fluxo em aparelho antes de distribuir, incluindo uso após troca de conta. Reavaliar retenção, avisos externos, bases legais e necessidade de relatório de impacto antes de expansão ou sincronização.
