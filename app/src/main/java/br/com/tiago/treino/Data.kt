@@ -573,7 +573,7 @@ class TreinoViewModel(
         val out = mutableListOf<Pair<String, Double>>()
         historico[norm(nome)]?.forEach { h -> h.cargas.maxOrNull()?.let { out += "T${h.bloco}·M${h.micro}" to it } }
         estado.sessoes.forEach { s ->
-            val m = s.cargas.entries.filter { it.key.startsWith("$nome#") }.mapNotNull { it.value.toDoubleOrNull() }.maxOrNull()
+            val m = s.cargas.entries.filter { it.key in s.feitos && it.key.startsWith("$nome#") }.mapNotNull { it.value.cargaValida() }.maxOrNull()
             if (m != null) out += fmt.format(java.util.Date(s.inicio)) to m
         }
         return out
