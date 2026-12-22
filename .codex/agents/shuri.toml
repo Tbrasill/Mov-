@@ -1,4 +1,6 @@
 name = "shuri"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 description = "Back-end e integrações. Implementa serviços, rotas, regras e testes autorizados."
 sandbox_mode = "workspace-write"
 developer_instructions = """

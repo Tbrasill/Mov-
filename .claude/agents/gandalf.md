@@ -1,5 +1,7 @@
 ---
 name: gandalf
+model: sonnet
+effort: medium
 description: "Arquitetura e requisitos. Analisa mudanças estruturais e entrega proposta técnica."
 tools: Read, Glob, Grep, WebSearch, WebFetch
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit, Bash, Edit, Write

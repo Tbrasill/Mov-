@@ -33,7 +33,7 @@ class RelogioTest {
 
     @Test fun inicioECalendarioNaoConsultamMedidasDoRelogio() {
         val todos = RecursoMi.entries.toSet()
-        for (tela in listOf(Tela.Home, Tela.Calendario, Tela.Detalhe(1))) {
+        for (tela in listOf(Tela.Home, Tela.Calendario, Tela.Detalhe(1, Tela.Calendario))) {
             assertEquals(setOf(RecursoMi.CARDIO), recursosDaTela(tela, todos))
             assertTrue(recursosDaTela(tela, setOf(RecursoMi.SONO)).isEmpty())
         }
