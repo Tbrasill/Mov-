@@ -81,6 +81,19 @@ Falta para a fase 4: treinador escrever planos e vídeos próprios e ler os dado
 4. **Visão do treinador:** montar plano, escolher exercícios dos bancos, vincular vídeos, solicitar cadastro.
 5. **Painel do admin:** aprovar e recusar solicitações.
 
+### Privacidade na evolução do Movê
+
+A [conversa integral sobre LGPD](conversa-lgpd-move.md) fundamenta este plano e as revisões da Íris. A [matriz de revisão](privacidade.md#base-de-consulta-da-íris) relaciona cada cenário aos trechos relevantes. A cada implementação, avalie o uso atual e registre recomendações de expansão com o evento que as torna pertinentes.
+
+| Quando | O que avaliar | Evidência esperada |
+|---|---|---|
+| Uso pessoal atual, fases 1 a 3 | Campos sincronizados, acesso administrativo, backup, relatos, exclusão e recuperação do histórico | Identificar quem lê cada dado alterado e testar o fluxo afetado, inclusive offline quando pertinente |
+| Antes de abrir outras contas, entre as fases 3 e 4 | Isolamento por UID, migração do histórico, restauração e descarte de arquivos locais | Testar duas contas fictícias no mesmo aparelho, após reinício e reconexão, preservando os dados do titular |
+| Se avançar para as fases 4 e 5 | Convite, vínculo e revogação, acesso mínimo de treinador e administrador, documentos e direitos do titular | Testar acesso antes, durante e após o vínculo e registrar as permissões e finalidades |
+| Se houver assinaturas, publicidade, métricas comerciais ou distribuição pública | Reavaliar finalidade, fornecedores, dados sensíveis, retenção, cancelamento, exclusão e declarações das lojas | Registrar a decisão por funcionalidade, os testes e as revisões documentais antes de ativá-la |
+
+As hipóteses comerciais ficam em discussão. A Íris registra riscos já presentes mesmo quando a expansão continua incerta.
+
 ## 7. Em aberto
 
 - Login do Gabriel e de outros treinadores (e-mail e senha, Google) e a tela de convite do aluno.
