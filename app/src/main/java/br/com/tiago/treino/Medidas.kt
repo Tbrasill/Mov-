@@ -1,10 +1,22 @@
 package br.com.tiago.treino
 
 import java.io.File
+import java.time.LocalDate
+import java.time.Period
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 private val inteiro = Regex("[0-9]{1,3}")
+private val formatoNascimento = DateTimeFormatter.ofPattern("ddMMuuuu").withResolverStyle(ResolverStyle.STRICT)
+
+internal fun idadeCompleta(nascimento: String, hoje: LocalDate = LocalDate.now()): Int? {
+    if (!Regex("[0-9]{8}").matches(nascimento)) return null
+    val data = runCatching { LocalDate.parse(nascimento, formatoNascimento) }.getOrNull() ?: return null
+    if (data > hoje) return null
+    return Period.between(data, hoje).years.takeIf { it in 1..130 }
+}
 private val decimal = Regex("[0-9]{1,3}([.,][0-9]{1,2})?")
 
 private fun String.valorDecimal(): Double? =
@@ -12,10 +24,16 @@ private fun String.valorDecimal(): Double? =
 
 @Serializable
 internal data class Medidas(
+    // Compatibilidade com o cadastro até 0.5.2. Não inferir uma data pela idade.
     val idade: String = "",
     val peso: String = "",
     val altura: String = "",
+    val nascimento: String = "",
 ) {
+    val erroNascimento: String?
+        get() = if (nascimento.isEmpty() || idadeCompleta(nascimento) != null) null
+            else "Use DD/MM/AAAA e confira se a idade está entre 1 e 130 anos."
+
     val erroIdade: String?
         get() = if (idade.isEmpty() || (inteiro.matches(idade) && idade.toInt() in 1..130)) null
         else "Informe de 1 a 130 anos completos."
@@ -29,7 +47,7 @@ internal data class Medidas(
         else "Informe de 30 a 300 cm, por exemplo, 175."
 
     val validas: Boolean
-        get() = erroIdade == null && erroPeso == null && erroAltura == null
+        get() = erroNascimento == null && (nascimento.isNotEmpty() || erroIdade == null) && erroPeso == null && erroAltura == null
 }
 
 internal fun lerMedidas(arquivos: ArquivosConta): Medidas {
@@ -59,7 +77,7 @@ internal fun salvarMedidas(arquivos: ArquivosConta, medidas: Medidas) {
         return
     }
     val dados = medidas.copy(
-        idade = medidas.idade.toIntOrNull()?.toString().orEmpty(),
+        idade = if (medidas.nascimento.isEmpty()) medidas.idade.toIntOrNull()?.toString().orEmpty() else "",
         peso = medidas.peso.replace('.', ','),
         altura = medidas.altura.replace('.', ','),
     )

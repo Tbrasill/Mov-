@@ -26,6 +26,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
@@ -81,7 +85,7 @@ fun Avatar(tamanho: Dp, modifier: Modifier = Modifier, aoTocar: (() -> Unit)? = 
 }
 
 @Composable
-fun PerfilTela(voltar: () -> Unit) {
+internal fun DadosPessoaisTela(voltar: () -> Unit) {
     val c = LocalContext.current
     val arquivos = LocalArquivos.current
     val u by rememberUsuario()
@@ -99,7 +103,8 @@ fun PerfilTela(voltar: () -> Unit) {
     val escolher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) Perfil.salvarFoto(c, arquivos, uri) }
     val temFotoLocal = remember(v) { arquivos.foto.exists() }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Topo("Perfil", voltar)
+        androidx.activity.compose.BackHandler(enabled = salvando) {}
+        Topo("Dados pessoais", { if (!salvando) voltar() })
         Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Avatar(120.dp) { escolher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
@@ -112,8 +117,7 @@ fun PerfilTela(voltar: () -> Unit) {
             value = nome, onValueChange = { nome = it.take(30) }, label = { Text("Nome") }, singleLine = true, enabled = !salvando, modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(20.dp))
-        Text("Dados físicos", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text("Opcionais e salvos só neste aparelho. Para apagar um dado, deixe o campo vazio e salve.",
+        Text("Dados opcionais, salvos só neste aparelho. A data calcula a idade e substitui a idade anterior ao salvar. Para apagar, deixe o campo vazio e salve.",
             color = Suave, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
         when {
             leitura == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -126,8 +130,36 @@ fun PerfilTela(voltar: () -> Unit) {
                 }
             }
             else -> {
-                CampoFisico("Idade", "anos", medidas.idade, medidas.erroIdade, !salvando, KeyboardType.Number) {
-                    medidas = medidas.copy(idade = it)
+                val nascimento = medidas.nascimento
+                val idade = idadeCompleta(nascimento)
+                val erroData = medidas.erroNascimento
+                OutlinedTextField(
+                    value = nascimento,
+                    onValueChange = { texto ->
+                        val numeros = texto.filter { it in '0'..'9' }
+                        if (numeros.length <= 8) medidas = medidas.copy(nascimento = numeros)
+                    },
+                    enabled = !salvando, singleLine = true,
+                    label = { Text("Data de nascimento") },
+                    placeholder = { Text("DD/MM/AAAA") },
+                    visualTransformation = mascaraNascimento,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    isError = nascimento.length == 8 && erroData != null,
+                    supportingText = {
+                        Text(when {
+                            idade != null -> if (idade == 1) "1 ano" else "$idade anos"
+                            nascimento.length == 8 && erroData != null -> erroData
+                            nascimento.isNotEmpty() -> "Complete os 8 dígitos da data."
+                            else -> "DD/MM/AAAA"
+                        })
+                    }
+                )
+                if (nascimento.isEmpty() && medidas.idade.isNotEmpty()) {
+                    Text("Idade informada anteriormente · ${medidas.idade} anos", fontSize = 13.sp)
+                    TextButton(enabled = !salvando, onClick = { medidas = medidas.copy(idade = "") }) {
+                        Text("Remover idade anterior")
+                    }
                 }
                 CampoFisico("Peso", "kg", medidas.peso, medidas.erroPeso, !salvando) {
                     medidas = medidas.copy(peso = it)
@@ -135,15 +167,6 @@ fun PerfilTela(voltar: () -> Unit) {
                 CampoFisico("Altura", "cm", medidas.altura, medidas.erroAltura, !salvando, acao = ImeAction.Done) {
                     medidas = medidas.copy(altura = it)
                 }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        MiFitness()
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Cartao).padding(14.dp)) {
-            Column {
-                Text("Conta Google", color = Suave, fontSize = 12.sp)
-                Text(u?.email ?: "—")
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -166,10 +189,6 @@ fun PerfilTela(voltar: () -> Unit) {
                     }
                 },
             ) { Text(if (salvando) "Salvando…" else "Salvar", fontWeight = FontWeight.Bold) }
-            Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(50)).background(Cartao2).clickable(enabled = !salvando) { sair() }.padding(vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("Sair da conta", fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -197,4 +216,12 @@ private fun CampoFisico(
         supportingText = if (erro == null) null else ({ Text(erro) }),
         keyboardOptions = KeyboardOptions(keyboardType = teclado, imeAction = acao),
     )
+}
+
+private val mascaraNascimento = VisualTransformation { entrada ->
+    val data = entrada.text.let { listOf(it.take(2), it.drop(2).take(2), it.drop(4)).filter(String::isNotEmpty).joinToString("/") }
+    TransformedText(AnnotatedString(data), object : OffsetMapping {
+        override fun originalToTransformed(offset: Int) = offset + listOf(2, 4).count { offset > it }
+        override fun transformedToOriginal(offset: Int) = offset - listOf(2, 5).count { offset > it }
+    })
 }

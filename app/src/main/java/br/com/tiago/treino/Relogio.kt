@@ -25,6 +25,9 @@ internal fun ArquivosConta.salvarMi(opcoes: Set<RecursoMi>) {
 internal fun Set<RecursoMi>.permitidas(acessos: Set<String>) =
     filterTo(mutableSetOf()) { it.permissao in acessos }
 
+internal fun Set<RecursoMi>.permissoesPendentes(acessos: Set<String>) =
+    mapTo(mutableSetOf()) { it.permissao } - acessos
+
 internal fun tipoMi(tipo: Int): String? = when (tipo) {
     ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> "Esteira"
     ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Corrida"

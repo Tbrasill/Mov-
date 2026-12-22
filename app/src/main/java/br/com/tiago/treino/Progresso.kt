@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,53 +57,106 @@ internal fun calcularProgresso(sessoes: List<Sessao>, hoje: LocalDate): Progress
 }
 
 @Composable
-internal fun ProgressoTela(vm: TreinoViewModel, abrir: (String) -> Unit) {
+internal fun ProgressoTela(vm: TreinoViewModel, aba: Int, selecionar: (Int) -> Unit, abrir: (String) -> Unit) {
     val hoje = LocalDate.now()
     val sessoes = vm.estado.sessoes
     val progresso = remember(sessoes, hoje) { calcularProgresso(sessoes, hoje) }
     val numero = remember { NumberFormat.getNumberInstance(Locale.forLanguageTag("pt-BR")) }
     val data = DateTimeFormatter.ofPattern("dd/MM")
+    val recursos = remember(vm.arquivos) { vm.arquivos.escolhasMi() - RecursoMi.CARDIO }
+    val abas = if (recursos.isEmpty()) listOf("Treinos", "Cargas") else listOf("Treinos", "Cargas", "Relógio")
+    val atual = aba.coerceIn(abas.indices)
     Column(Modifier.fillMaxSize()) {
         Topo("Evolução", null)
-        LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 110.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(22.dp)).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Frequência e volume", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    progresso.semanas.forEachIndexed { indice, s ->
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(if (indice == 0) "Esta semana" else "Desde ${s.inicio.format(data)}",
-                                modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            Text("${s.dias}/7 dias · ${s.treinos} treino${if (s.treinos == 1) "" else "s"}")
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            repeat(7) { i ->
-                                Box(Modifier.weight(1f).height(7.dp).background(if (i < s.dias) Lima else Cartao2, RoundedCornerShape(6.dp)))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(Cartao2, RoundedCornerShape(32.dp)).padding(4.dp)) {
+            abas.forEachIndexed { i, titulo ->
+                Tab(selected = atual == i, onClick = { selecionar(i) },
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                        .background(if (atual == i) Cartao else Cartao2),
+                    selectedContentColor = Texto, unselectedContentColor = Suave,
+                    text = { Text(titulo, fontWeight = if (atual == i) FontWeight.Bold else FontWeight.Normal) })
+            }
+        }
+        if (atual == 2) {
+            RelogioTela(vm, recursos)
+            return@Column
+        }
+        var expandir by remember { mutableStateOf(false) }
+        val antigos = remember(progresso.cargas) {
+            val recentes = progresso.cargas.map { norm(it.nome) }.toSet()
+            vm.exerciciosAntigos().filter { norm(it) !in recentes }
+        }
+        key(atual) {
+            LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 110.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (atual == 0) {
+                    val semana = progresso.semanas.first()
+                    val diferenca = semana.dias - progresso.semanas[1].dias
+                    item {
+                        Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(22.dp)).padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Esta semana", color = Suave)
+                            Text(if (semana.dias == 1) "1 dia de treino" else "${semana.dias} dias de treino",
+                                fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                            val datas = sessoes.map { diaLocal(it.inicio) }.toSet()
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("S", "T", "Q", "Q", "S", "S", "D").forEachIndexed { i, letra ->
+                                    val dia = semana.inicio.plusDays(i.toLong())
+                                    Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                        Text(letra, color = Suave, fontSize = 12.sp)
+                                        Box(Modifier.fillMaxWidth().height(7.dp)
+                                            .background(if (dia in datas && dia <= hoje) Lima else Cartao2, RoundedCornerShape(6.dp)))
+                                    }
+                                }
                             }
+                            Text(if (diferenca == 0) "Mesma frequência da semana anterior"
+                                else "${if (diferenca > 0) "+" else ""}$diferenca dia${if (kotlin.math.abs(diferenca) == 1) "" else "s"} em relação à semana anterior",
+                                color = Suave, fontSize = 13.sp)
                         }
-                        Text(s.volume?.let { "${numero.format(it)} kg · ${s.series} séries com carga e repetições" }
-                            ?: "Sem volume registrado", style = MaterialTheme.typography.bodySmall)
-                        if (indice < 3) HorizontalDivider()
                     }
-                    Text("Volume = carga × repetições feitas. Séries sem os dois valores ficam fora da soma.", color = Suave)
+                    item {
+                        Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(18.dp)).padding(16.dp)) {
+                            Text("Volume da semana", color = Suave)
+                            Text(semana.volume?.let { "${numero.format(it)} kg" } ?: "Sem registro", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                            Text("Carga × repetições em ${semana.series} séries", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    item {
+                        TextButton(onClick = { expandir = !expandir }) {
+                            Text(if (expandir) "Ocultar comparação" else "Comparar últimas quatro semanas")
+                        }
+                    }
+                    if (expandir) items(progresso.semanas) { s ->
+                        Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                            Text("${s.inicio.format(data)} a ${minOf(hoje, s.inicio.plusDays(6)).format(data)}", fontWeight = FontWeight.Bold)
+                            Text("${s.dias}/7 dias · ${s.treinos} treino${if (s.treinos == 1) "" else "s"} · " +
+                                (s.volume?.let { "${numero.format(it)} kg" } ?: "Sem volume"))
+                        }
+                    }
+                    return@LazyColumn
                 }
-            }
-            item {
-                Text("Cargas e recordes", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Text("Maior carga das séries marcadas em treinos concluídos no Movê. Toque para abrir o histórico completo.", color = Suave)
-            }
-            if (progresso.cargas.isEmpty()) item { Text("Registre cargas em um treino para acompanhar sua evolução.") }
-            items(progresso.cargas, key = { it.nome }) { c ->
-                Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(18.dp))
-                    .clickable { abrir(c.nome) }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(c.nome, fontWeight = FontWeight.SemiBold)
-                    Text("Última ${numero.format(c.ultima)} kg · Recorde ${numero.format(c.recorde)} kg")
-                    c.anterior?.let {
-                        val delta = c.ultima - it
-                        Text(if (delta == 0.0) "Mesma carga do treino anterior"
-                            else "${if (delta > 0) "+" else ""}${numero.format(delta)} kg desde o treino anterior", color = Suave)
+                item {
+                    Text("Cargas e recordes", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Toque no exercício para ver datas, pesos e séries.", color = Suave)
+                }
+                if (progresso.cargas.isEmpty() && antigos.isEmpty()) item { Text("Marque uma série com carga para iniciar o histórico.") }
+                items(progresso.cargas, key = { it.nome }) { c ->
+                    Column(Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(18.dp))
+                        .clickable { abrir(c.nome) }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(c.nome, fontWeight = FontWeight.SemiBold)
+                        Text("Última ${numero.format(c.ultima)} kg · Recorde no app ${numero.format(c.recorde)} kg")
+                        c.anterior?.let {
+                            val delta = c.ultima - it
+                            Text(if (delta == 0.0) "Mesma carga do treino anterior"
+                                else "${if (delta > 0) "+" else ""}${numero.format(delta)} kg desde o treino anterior", color = Suave)
+                        }
                     }
+                }
+                if (antigos.isNotEmpty()) item { Text("Histórico de planos anteriores", fontWeight = FontWeight.Bold) }
+                items(antigos) { nome ->
+                    Text(nome, modifier = Modifier.fillMaxWidth().background(Cartao, RoundedCornerShape(16.dp))
+                        .clickable { abrir(nome) }.padding(16.dp))
                 }
             }
         }
