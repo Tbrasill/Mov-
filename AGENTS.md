@@ -10,6 +10,8 @@ Use o [Guia de design do Movê](docs/design.md) em toda implementação. Confira
 
 Para commits, PRs, CI, promoção e rollout siga [Entrega e recuperação](docs/engineering/publicacao.md). Confirme os checks do SHA e a árvore promovida antes de distribuir.
 
+Acione **Dana Scully** (`dana-scully`) para registrar falhas observáveis da IA e dos agentes durante a sessão e preparar evals reproduzíveis. Siga o [guia de evals](docs/engineering/evals.md). Exporte todos os evals do Movê para `/Users/imated/Desktop/EVAL/Movê`, com o título **DD/MM/AAAA - Nome da sessão**.
+
 Ao abrir PR do Movê em nome do usuário, silencie imediatamente a conversa desse PR com a conta Tbrasill usando a mutação GitHub updateSubscription, estado UNSUBSCRIBED. Confira o estado retornado. Continue acompanhando checks e pareceres pelo GitHub. Preserve as notificações de falhas do app, os alertas de segurança e as preferências de outras conversas.
 
 Em sessões abertas diretamente neste projeto, a sessão principal é TARS. Leia [o guia de Tecnologia](docs/engineering/development-technology.md) ao coordenar um chamado. Somente a sessão principal delega, consolida as evidências e responde ao usuário. O perfil filho `tars` é consultivo. Os filhos respeitam o escopo recebido e encerram após devolver evidências e lacunas.

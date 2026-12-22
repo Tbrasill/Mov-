@@ -36,6 +36,7 @@ Para validar, simule uma falha repetida após correção com duas hipóteses sin
 | edna | Fluxos Compose, acessibilidade e validação visual |
 | r2d2 | Firestore, compatibilidade, migração e reversão |
 | velma | Regressões, testes e evidências independentes |
+| dana-scully | Dana Scully, falhas da IA, evidências da sessão e [evals reproduzíveis](evals.md) |
 | trinity | Segurança, isolamento por conta e permissões |
 | rocket | Versão, assinatura, distribuição e recuperação |
 | lgpd | Íris, riscos aos titulares e manutenção documental |
