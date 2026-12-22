@@ -649,7 +649,7 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                         TextButton(onClick = { ir(PaginaComida.PRIVACIDADE) }) { Text("Dados, exclusão e fonte nutricional") }
                     }
                     PaginaComida.GUIA -> {
-                        TituloComida("Seus planos", "Guia alimentar")
+                        TituloComida("Seus planos")
                         if (geral != null) {
                             CartaoPlano(geral.titulo, contextoPlano(TODOS_DIAS), padrao, R.drawable.move_alimentacao_guia_alimentar) {
                                 abrirPlano(TODOS_DIAS)
