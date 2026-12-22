@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -13,11 +14,13 @@ android {
         applicationId = "br.com.tiago.treino"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.5.1"
+        manifestPlaceholders["coletarFalhas"] = "false"
     }
     buildTypes {
         release {
+            manifestPlaceholders["coletarFalhas"] = "true"
             // O canal pessoal mantém o certificado instalado. O publicador confere o fingerprint.
             // Para assinatura externa, gere o APK sem assinatura com -PassinaturaExterna.
             if (!providers.gradleProperty("assinaturaExterna").isPresent) {
@@ -53,6 +56,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-crashlytics")
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")

@@ -29,6 +29,8 @@ A cada implementação, TARS fornece a Íris (`lgpd`) a descrição, o diff comp
 
 ## Inventário inicial
 
+Desde 0.5.1, a release pessoal habilita o Firebase Crashlytics para diagnosticar travamentos, ANRs e falhas técnicas. O SDK pode enviar rastros de execução, metadados do dispositivo, versão, identificadores de instalação e mensagens de falhas fatais. Em erros tratados, o Movê registra apenas a etapa e o tipo de exceção, uma vez por etapa e processo. Evite inserir conteúdo pessoal em mensagens de exceção. A coleta automática fica desativada em debug. Antes da expansão, reavalie finalidade, retenção, transparência e controles do titular.
+
 Os caminhos Kotlin abaixo são relativos a `app/src/main/java/br/com/tiago/treino/`.
 
 | Fluxo e finalidade | Dados e destino observados | Evidência e pontos a confirmar |
