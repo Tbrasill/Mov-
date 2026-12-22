@@ -1,5 +1,6 @@
 ---
 name: rocket
+model: sonnet
 description: "Infraestrutura e implantação. Prepara sequência, validação e reversão."
 tools: Read, Glob, Grep
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit, Bash, Edit, Write

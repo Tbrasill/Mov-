@@ -1,4 +1,6 @@
 name = "edna"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 description = "Front-end, UX e UI. Pesquisa referências, propõe fluxos e implementa interfaces autorizadas."
 sandbox_mode = "workspace-write"
 developer_instructions = """

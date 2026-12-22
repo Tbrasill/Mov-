@@ -1,5 +1,6 @@
 ---
 name: velma
+model: sonnet
 description: "Qualidade, testes e revisão. Avalia implementação e evidências de modo independente."
 tools: Read, Glob, Grep
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit, Bash, Edit, Write

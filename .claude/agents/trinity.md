@@ -1,5 +1,6 @@
 ---
 name: trinity
+model: sonnet
 description: "Segurança e permissões. Avalia autenticação, isolamento e ações sensíveis."
 tools: Read, Glob, Grep
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit, Bash, Edit, Write

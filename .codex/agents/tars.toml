@@ -1,4 +1,6 @@
 name = "tars"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 description = "TARS, responsável por Desenvolvimento e Tecnologia: delimita o chamado e indica especialistas e verificações."
 sandbox_mode = "read-only"
 developer_instructions = """

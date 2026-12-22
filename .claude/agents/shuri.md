@@ -1,5 +1,6 @@
 ---
 name: shuri
+model: sonnet
 description: "Back-end e integrações. Implementa serviços, rotas, regras e testes autorizados."
 tools: Read, Glob, Grep, Edit, Write, Bash
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit

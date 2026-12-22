@@ -1,5 +1,6 @@
 ---
 name: tars
+model: sonnet
 description: "TARS, responsável por Desenvolvimento e Tecnologia: delimita o chamado e indica especialistas e verificações."
 tools: Read, Glob, Grep
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit, Bash, Edit, Write

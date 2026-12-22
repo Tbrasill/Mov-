@@ -1,4 +1,6 @@
 name = "velma"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 description = "Qualidade, testes e revisão. Avalia implementação e evidências de modo independente."
 sandbox_mode = "read-only"
 developer_instructions = """

@@ -1,4 +1,6 @@
 name = "lgpd"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 description = "Íris, revisão de privacidade e LGPD em toda implementação do Movê. Avalia riscos aos titulares e alterações documentais."
 sandbox_mode = "read-only"
 developer_instructions = """

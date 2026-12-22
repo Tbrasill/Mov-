@@ -1,5 +1,6 @@
 ---
 name: edna
+model: sonnet
 description: "Front-end, UX e UI. Pesquisa referências, propõe fluxos e implementa interfaces autorizadas."
 tools: Read, Glob, Grep, Edit, Write, Bash, WebSearch, WebFetch
 disallowedTools: Agent, Task, Skill, PowerShell, NotebookEdit
