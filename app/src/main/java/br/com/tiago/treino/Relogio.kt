@@ -78,6 +78,17 @@ internal fun cardioVisivel(atividades: List<Aerobico>, estado: Estado): List<Aer
 }
 
 internal fun diaLocal(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+
+internal fun PeriodoMi.legendaSemana(segunda: java.time.LocalDate): String {
+    val de = maxOf(segunda, diaLocal(inicio))
+    val ate = minOf(segunda.plusDays(6), diaLocal(fim))
+    if (de > ate) return "Somente lançamentos manuais. Semana fora dos 7 dias do Mi Fitness."
+    val data = java.time.format.DateTimeFormatter.ofPattern("dd/MM")
+    val datas = if (de == ate) de.format(data) else "${de.format(data)} a ${ate.format(data)}"
+    val fonte = if (de > segunda) "Mi Fitness parcial" else "Mi Fitness"
+    return "$fonte · $datas. Lançamentos manuais da semana incluídos."
+}
+
 internal fun janelaDia(ms: Long): PeriodoMi {
     val dia = diaLocal(ms)
     val zona = ZoneId.systemDefault()

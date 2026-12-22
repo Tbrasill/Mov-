@@ -12,6 +12,8 @@ internal data class DadosMi(
     val sono: List<PeriodoMi> = emptyList(),
     val medidas: Map<PeriodoMi, List<String>> = emptyMap(),
     val aviso: String? = null,
+    val coberturaCardio: PeriodoMi? = null,
+    val cardioSelecionado: Boolean = false,
     val atualizar: () -> Unit = {},
 )
 
@@ -117,6 +119,7 @@ internal suspend fun HealthConnectClient.atualizarMi(
         cardios.filter { RecursoMi.CARDIO in ativos },
         if (RecursoMi.SONO in ativos) semSobreposicao(sono) else emptyList(),
         medidas.associate { it.janela to it.linhas(ativos) },
-        if (ativos != escolhas) "Alguns dados estão indisponíveis. Confira as permissões no Perfil." else null
+        if (ativos != escolhas) "Alguns dados estão indisponíveis. Confira as permissões no Perfil." else null,
+        coberturaCardio = janelaCardio.takeIf { RecursoMi.CARDIO in ativos }
     )
 }

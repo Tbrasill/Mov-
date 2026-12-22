@@ -193,5 +193,5 @@ internal fun dadosDoRelogio(vm: TreinoViewModel, tela: Tela): DadosMi {
     val lista = remember(dados.atividades, estado.cardios, estado.sessoes) {
         cardioVisivel(dados.atividades, estado)
     }
-    return dados.copy(atividades = lista, atualizar = { revisao++ })
+    return dados.copy(atividades = lista, cardioSelecionado = RecursoMi.CARDIO in escolhas, atualizar = { revisao++ })
 }

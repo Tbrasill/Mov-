@@ -92,4 +92,15 @@ class RelogioTest {
         assertNull(p.semanas.last().volume)
         assertEquals(Carga("X", 10.0, 12.5, 12.5), p.cargas.first())
     }
+
+    @Test fun coberturaSemanalUsaAsDatasEfetivamenteConsultadas() {
+        val sabado = hoje.plusDays(4)
+        val zona = ZoneId.systemDefault()
+        fun ms(d: LocalDate) = d.atStartOfDay(zona).toInstant().toEpochMilli()
+        val cobertura = PeriodoMi(ms(sabado.minusDays(6)), ms(sabado))
+        val segunda = sabado.minusDays(5)
+        assertTrue(cobertura.legendaSemana(segunda).contains("09/06 a 14/06"))
+        assertTrue(cobertura.legendaSemana(segunda.minusWeeks(1)).contains("parcial · 08/06"))
+        assertTrue(cobertura.legendaSemana(segunda.minusWeeks(2)).startsWith("Somente lançamentos manuais"))
+    }
 }

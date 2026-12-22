@@ -1173,6 +1173,14 @@ private fun CalendarioTela(
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Cartao).padding(16.dp)) {
                 Row { Text("Cardio da semana", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("$minutos de $META_CARDIO_SEMANA min", fontWeight = FontWeight.Bold, color = Ciano) }
                 Text("${dia(segunda.timeInMillis)} a ${dia(domingo.timeInMillis)}", color = Suave, fontSize = 12.sp)
+                val relogio = LocalMi.current
+                val cobertura = relogio.coberturaCardio
+                if (cobertura != null) {
+                    Text(cobertura.legendaSemana(diaLocal(segunda.timeInMillis)), fontSize = 13.sp)
+                } else if (relogio.cardioSelecionado) {
+                    Text(if (relogio.aviso != null) "Somente lançamentos manuais. Confira o acesso ao Mi Fitness."
+                        else "Consultando o cardio no Mi Fitness…", fontSize = 13.sp)
+                }
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Cartao2)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth((minutos.toFloat() / META_CARDIO_SEMANA).coerceIn(0f, 1f)).background(Ciano))
