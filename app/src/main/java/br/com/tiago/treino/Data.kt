@@ -171,7 +171,8 @@ class TreinoViewModel(
         if (carimbar) agendarEnvio()
         try {
             arquivos.gravar(arquivo, json.encodeToString(Estado.serializer(), novo))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            registrarFalha(Falha.SALVAR_ESTADO, e)
             SyncStatus.texto = "Falha ao salvar no aparelho. Confira o espaço disponível."
         }
     }
@@ -221,6 +222,7 @@ class TreinoViewModel(
                         SyncStatus.texto = "Conta sem acesso ao backup. Os treinos continuam neste aparelho."
                         return@launch
                     }
+                    registrarFalha(Falha.RECUPERAR_BACKUP, e)
                     SyncStatus.texto = "Sem conexão: o backup será feito quando a internet voltar."
                     delay(30_000)
                 }
@@ -237,10 +239,12 @@ class TreinoViewModel(
                 if (uid() == null) return@launch
                 if (novo != plano) {
                     plano = novo
-                    try { arquivoPlano.writeText(json.encodeToString(Plano.serializer(), novo)) } catch (_: Exception) {}
+                    arquivos.gravar(arquivoPlano, json.encodeToString(Plano.serializer(), novo))
                 }
-            } catch (_: Exception) {
-                // sem conexão ou sem acesso: segue com o plano que já está no celular
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                registrarFalha(Falha.ATUALIZAR_PLANO, e)
             }
         }
     }
@@ -323,6 +327,10 @@ class TreinoViewModel(
             if (e.apagadas.isNotEmpty()) salvar(estado.copy(apagadas = estado.apagadas - e.apagadas.toSet()), carimbar = false)
         }.addOnFailureListener {
             if (uid() == null) return@addOnFailureListener
+            // whenAll encapsula a origem. Filtre os erros individuais antes de deduplicar.
+            tarefas.asSequence().mapNotNull { tarefa -> tarefa.exception }
+                .firstOrNull(::falhaInesperada)
+                ?.let { causa -> registrarFalha(Falha.ENVIAR_BACKUP, causa) }
             aviso?.cancel()
             SyncStatus.texto = "Não foi possível enviar o backup (será tentado de novo)."
             hashUsuario = 0; enviados.clear()
