@@ -50,14 +50,22 @@ internal class ControleAlimentar(private val arquivo: ArquivoAlimentar, private 
         }
     }
 
-    fun salvar(novo: DiarioAlimentar?, concluir: () -> Unit = {}) {
-        if (ocupado || (diario == null && novo != null)) return
+    fun salvar(novo: DiarioAlimentar, concluir: () -> Unit = {}) {
+        if (diario == null) return
+        gravar(concluir) {
+            arquivo.salvar(novo)
+            novo
+        }
+    }
+
+    private fun gravar(concluir: () -> Unit, operacao: () -> DiarioAlimentar) {
+        if (ocupado) return
         ocupado = true
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { arquivo.salvar(novo) }.isSuccess }
+            val gravado = withContext(Dispatchers.IO) { runCatching(operacao).getOrNull() }
             ocupado = false
-            if (ok) {
-                diario = novo ?: DiarioAlimentar()
+            if (gravado != null) {
+                diario = gravado
                 erro = null
                 concluir()
             } else erro = "Não foi possível salvar. Confira o espaço disponível e tente de novo."
@@ -67,6 +75,11 @@ internal class ControleAlimentar(private val arquivo: ArquivoAlimentar, private 
     fun escolhaHoje(vm: TreinoViewModel): String? {
         if (vm.estado.treinoDoDia(dia) != null) return null
         return diario?.vinculo(dia, vm.estado, vm.sugerido)
+    }
+
+    fun apagarDadosAlimentares(concluir: () -> Unit) {
+        val diaAtual = dia
+        gravar(concluir) { arquivo.apagarDadosAlimentares(diaAtual) }
     }
 }
 
@@ -460,8 +473,8 @@ internal fun AlimentacaoTela(vm: TreinoViewModel, c: ControleAlimentar, sair: ()
         var confirmar by remember { mutableStateOf(false) }
         if (confirmar) AlertDialog(onDismissRequest = { confirmar = false },
             title = { Text("Apagar o diário e os planos locais?") },
-            text = { Text("Inclui receitas, compras e histórico. O plano da conta e o cache do Firebase permanecem. A ação não pode ser desfeita.") },
-            confirmButton = { TextButton(onClick = { confirmar = false; c.salvar(null, sair) }) { Text("Apagar") } },
+            text = { Text("Receitas, compras e histórico serão apagados. O plano da conta e o cache do Firebase permanecem. Se estiver legível, a escolha de treino de hoje é preservada. A ação não pode ser desfeita.") },
+            confirmButton = { TextButton(onClick = { confirmar = false; c.apagarDadosAlimentares(sair) }) { Text("Apagar") } },
             dismissButton = { TextButton(onClick = { confirmar = false }) { Text("Cancelar") } })
         Column {
             Topo("Alimentação", sair)
@@ -507,7 +520,6 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
     var plano by remember { mutableStateOf(atual) }
     var hora by remember { mutableStateOf("") }
     var indice by remember { mutableIntStateOf(-1) }
-    var treino by remember { mutableStateOf(false) }
     var apagar by remember { mutableStateOf(false) }
     val cardapio = if (plano == TODOS_DIAS) padrao else d.planos[plano].orEmpty()
     var ajuste by remember { mutableStateOf<String?>(null) }
@@ -555,13 +567,12 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
             onDispose { dialogo.dismiss() }
         }
     }
-    if (treino) EscolherTreino(vm, c) { treino = false }
     if (apagar) AlertDialog(onDismissRequest = { apagar = false },
-        title = { Text("Apagar os dados locais?") },
-        text = { Text("Remove receitas, planos locais, compras e registros deste aparelho. O plano da conta e o cache do Firebase permanecem. A ação não pode ser desfeita.") },
+        title = { Text("Apagar os dados de Alimentação?") },
+        text = { Text("Remove receitas, planos locais, compras e registros deste aparelho. O plano da conta, o cache do Firebase e eventual escolha de treino de hoje permanecem. A ação não pode ser desfeita.") },
         confirmButton = { TextButton(onClick = {
             apagar = false
-            c.salvar(null) { navegacao = NavegacaoAlimentar(); indice = -1; plano = vm.sugerido; hora = "" }
+            c.apagarDadosAlimentares { navegacao = NavegacaoAlimentar(); indice = -1; plano = vm.sugerido; hora = "" }
         }) { Text("Apagar") } },
         dismissButton = { TextButton(onClick = { apagar = false }) { Text("Cancelar") } })
     Column(Modifier.fillMaxSize()) {
@@ -608,15 +619,16 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                         TituloComida("Hoje", data)
                         Row(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pessego)
-                                .clickable(enabled = !c.ocupado, role = Role.Button, onClickLabel = "Escolher treino de hoje") { treino = true }
                                 .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val icone = if (atual == REPOUSO) R.drawable.move_treino_descanso else R.drawable.move_treinos
                             Image(painterResource(icone), null, Modifier.size(22.dp))
-                            Text(vm.rotulo(atual), Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                            Icon(Icons.Filled.KeyboardArrowDown, null, tint = textoSecundario)
+                            Column(Modifier.weight(1f)) {
+                                Text("Treino de hoje", color = textoSecundario, fontSize = 12.sp)
+                                Text(vm.rotulo(atual), fontWeight = FontWeight.Bold)
+                            }
                         }
                         ResumoHoje(previsto, feito, faixas)
                         Row(
@@ -845,6 +857,7 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                     PaginaComida.PRIVACIDADE -> {
                         Text("O plano pessoal e as anotações vêm da conta no Firebase, com acesso administrativo e possível cache no aparelho. A exclusão local não remove esse plano nem o cache. Para excluir o plano remoto, solicite ao administrador do projeto.")
                         Text("Receitas, compras, consumo, horários ajustados e planos criados aqui ficam somente neste aparelho, por conta. Sair mantém os arquivos. Limpar os dados ou desinstalar apaga os registros locais.")
+                        Text("A exclusão da Alimentação preserva eventual escolha legível de treino para hoje.")
                         Text("Fonte · NEPA/UNICAMP. Tabela brasileira de composição de alimentos – TACO. 4ª edição revisada e ampliada. Campinas, 2011.")
                         Text("Estimativas por peso comestível. Escolha o alimento cru ou preparado conforme a pesagem. O rendimento não corrige perdas de nutrientes no cozimento. O Movê não prescreve dietas.")
                         TextButton(onClick = { apagar = true }) { Text("Apagar diário e planos locais") }

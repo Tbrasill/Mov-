@@ -83,6 +83,33 @@ class AlimentacaoTest {
         }
     }
 
+    @Test fun apagarAlimentacaoPreservaApenasAEscolhaDoTreinoDeHoje() {
+        val hoje = "2026-12-22"
+        val raiz = temporaria.newFolder()
+        val conta = ArquivosConta(raiz, "treino").apply { preparar(raiz, false) }
+        val arquivo = ArquivoAlimentar(conta)
+        val escolhaEAlimentacao = d.copy(dataEscolha = hoje, escolha = "B", horas = mapOf("Almoço" to "12:00"))
+        arquivo.salvar(escolhaEAlimentacao)
+        val semAlimentacao = DiarioAlimentar(dataEscolha = hoje, escolha = "B")
+        assertEquals(semAlimentacao, arquivo.apagarDadosAlimentares(hoje))
+        assertEquals(semAlimentacao, arquivo.ler())
+        assertEquals("B", arquivo.ler().vinculo(hoje, Estado(), "A"))
+        assertFalse(File(conta.alimentacao.path + ".tmp").exists())
+        assertEquals(DiarioAlimentar(), arquivo.apagarDadosAlimentares("2026-12-23"))
+        assertFalse(conta.alimentacao.exists())
+    }
+
+    @Test fun recuperacaoPreservaEscolhaLegivelMesmoComCampoAlimentarInvalido() {
+        val hoje = "2026-12-22"
+        val raiz = temporaria.newFolder()
+        val conta = ArquivosConta(raiz, "treino").apply { preparar(raiz, false) }
+        val arquivo = ArquivoAlimentar(conta)
+        conta.alimentacao.writeText("""{"dataEscolha":"$hoje","escolha":"B","consumo":false}""")
+        assertTrue(runCatching { arquivo.ler() }.isFailure)
+        assertEquals(DiarioAlimentar(dataEscolha = hoje, escolha = "B"), arquivo.apagarDadosAlimentares(hoje))
+        assertEquals("B", arquivo.ler().escolha)
+    }
+
     @Test fun reinicioContasExclusao() {
         val raiz = temporaria.newFolder()
         fun conta(id: String) = ArquivosConta(raiz, id).apply { preparar(raiz, false) }
