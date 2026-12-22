@@ -55,7 +55,7 @@ internal class ControleAlimentar(private val arquivo: ArquivoAlimentar, private 
     }
 
     fun escolhaHoje(vm: TreinoViewModel): String? {
-        if (vm.estado.atual != null || vm.estado.sessoes.any { diaIso(it.inicio) == dia }) return null
+        if (vm.estado.treinoDoDia(dia) != null) return null
         return diario?.vinculo(dia, vm.estado, vm.sugerido)
     }
 }

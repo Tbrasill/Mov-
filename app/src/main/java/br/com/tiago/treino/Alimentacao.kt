@@ -56,6 +56,10 @@ internal fun calcular(itens: List<Ingrediente>) = nutrientes.indices.map { i ->
 }
 
 internal typealias Cardapio = Map<String, List<Porcao>>
+internal fun Estado.treinoDoDia(dia: String): String? =
+    atual?.takeIf { diaIso(it.inicio) == dia }?.letra
+        ?: sessoes.lastOrNull { diaIso(it.inicio) == dia }?.letra
+
 internal fun Cardapio.alterar(refeicao: String, itens: List<Porcao>) =
     if (itens.isEmpty()) this - refeicao else this + (refeicao to itens)
 
@@ -79,8 +83,7 @@ internal data class DiarioAlimentar(
         .flatMap { it.ingredientes() }.groupBy { it.nome }.mapValues { (_, itens) -> itens.sumOf { it.g } }
 
     fun vinculo(dia: String, estado: Estado, sugerido: String): String {
-        estado.atual?.takeIf { diaIso(it.inicio) == dia }?.let { return it.letra }
-        estado.sessoes.asReversed().firstOrNull { diaIso(it.inicio) == dia }?.let { return it.letra }
+        estado.treinoDoDia(dia)?.let { return it }
         val padrao = if (estado.motivos[dia] == "Descanso") REPOUSO else sugerido
         return escolha.takeIf { dataEscolha == dia && (it == REPOUSO || it in estado.sequencia) } ?: padrao
     }

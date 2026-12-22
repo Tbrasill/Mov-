@@ -60,6 +60,17 @@ class AlimentacaoTest {
         assertEquals(REPOUSO, local.copy(escolha = REPOUSO).vinculo(hoje, Estado(), "A"))
     }
 
+    @Test fun sessaoAbertaEmOutroDiaNaoBloqueiaEscolha() {
+        val ontem = Sessao(1, "C", 500000000L)
+        val hoje = diaIso(ontem.inicio + 86_400_000L)
+        val e = Estado(atual = ontem)
+        assertNull(e.treinoDoDia(hoje))
+        assertEquals("C", e.treinoDoDia(diaIso(ontem.inicio)))
+        for (opcao in listOf(REPOUSO, "B")) {
+            assertEquals(opcao, d.copy(dataEscolha = hoje, escolha = opcao).vinculo(hoje, e, "A"))
+        }
+    }
+
     @Test fun reinicioContasExclusao() {
         val raiz = temporaria.newFolder()
         fun conta(id: String) = ArquivosConta(raiz, id).apply { preparar(raiz, false) }
