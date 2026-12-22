@@ -191,6 +191,21 @@ class TreinoViewModel(
     private val auth = FirebaseAuth.getInstance()
     private fun uid() = auth.currentUser?.takeIf { it.isEmailVerified && it.uid == titular }?.uid
 
+    internal suspend fun planoDiario(): Pair<PlanoDiario, Boolean> {
+        val conta = checkNotNull(uid())
+        val doc = db.collection("planos").document("alimentacao-$conta").get(Source.DEFAULT).await()
+        check(uid() == conta && doc.getString("alunoId") == conta)
+        val plano = Json.decodeFromString<PlanoDiario>(checkNotNull(doc.getString("diario")))
+        return plano to doc.metadata.isFromCache
+    }
+
+    internal suspend fun notasPessoais(): List<String> {
+        val conta = checkNotNull(uid())
+        val doc = db.collection("planos").document("notas-alimentacao-$conta").get(Source.SERVER).await()
+        check(uid() == conta && doc.getString("alunoId") == conta && !doc.metadata.isFromCache)
+        return Json.decodeFromString<List<String>>(checkNotNull(doc.getString("notas")))
+    }
+
     private val observarConta = FirebaseAuth.AuthStateListener {
         tarefaSync?.cancel()
         debounce?.cancel()

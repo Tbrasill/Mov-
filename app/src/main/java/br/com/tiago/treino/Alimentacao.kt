@@ -41,7 +41,7 @@ internal data class Prato(
 }
 
 @Serializable
-internal data class Porcao(val prato: Prato, val g: Double) {
+internal data class Porcao(val prato: Prato, val g: Double, val origem: List<ItemDiario> = emptyList()) {
     init { require(g.isFinite() && g > 0) }
     fun ingredientes() = prato.itens.map { it.copy(g = it.g * (g / prato.rendimento)) }
 }
@@ -72,6 +72,7 @@ internal data class DiarioAlimentar(
     val escolha: String = "",
     val dataCompra: String = "",
     val comprados: Set<String> = emptySet(),
+    val horas: Map<String, String> = emptyMap(),
 ) {
     fun registrar(dia: String, hora: String, itens: List<Porcao>): DiarioAlimentar {
         val atualizado = consumo[dia].orEmpty().alterar(hora, itens)

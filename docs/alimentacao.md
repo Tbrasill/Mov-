@@ -1,6 +1,6 @@
 # Alimentação no Movê
 
-Implementação Android da proposta local de 132be8a, adaptada às decisões posteriores. A conta começa sem dieta, metas ou sugestões de alimentos. Os dois atalhos aparecem entre a faixa da semana e o próximo treino. Os desenhos vetoriais são os dos pacotes de navegação e treino fornecidos para o Movê.
+Implementação Android da proposta local de 132be8a, adaptada às decisões posteriores. O plano diário da conta é lido do Firebase. Os demais planos começam vazios. Os dois atalhos aparecem entre a faixa da semana e o próximo treino. Os desenhos vetoriais são os dos pacotes de navegação, alimentação e treino fornecidos para o Movê.
 
 ## Usar no dia a dia
 
@@ -27,3 +27,9 @@ Em modo offline após autenticar, criar um plano de treino e um de descanso. Reg
 ### Evidência local de 22/12/2026
 
 Em um aplicativo de teste isolado no emulador Android 15, com os componentes do módulo e uma ficha fictícia, a busca por banana-prata permitiu montar um almoço com 100 g. O Guia exibiu 98,25 kcal e a composição nutricional. O registro feito em Hoje manteve os mesmos valores ao mudar para descanso e após encerrar o processo e reabrir. O teste não cobriu autenticação real, sincronização ou instalação em telefone pessoal.
+
+## Plano diário fornecido pelo titular
+
+A dieta de todos os dias vale para treino e descanso. Um plano local por ficha ou descanso tem prioridade enquanto contiver refeições. O Guia mantém a consulta do plano geral e da distribuição de energia por refeição. Hoje → Ver refeições permite ajustar os horários no aparelho. A confirmação de uma refeição inteira usa os totais fornecidos, sem estimar pesos para itens informados em unidades ou mililitros. A representação interna usa uma fração de 100% para esse registro fechado. O aplicativo não mostra esse fator como peso. Para substituir a refeição, escolha Comi diferente e registre os alimentos reais. Nutrientes ausentes são sinalizados. Compras conserva unidades diferentes.
+
+Suplementação e medicação são anotações do titular consultadas separadamente, online, sem agendamento, indicação clínica ou inclusão nos cálculos. Os dados reais não são distribuídos no código, nos testes ou no APK.

@@ -101,3 +101,7 @@ As hipóteses comerciais ficam em discussão. A Íris registra riscos já presen
 ### Alimentação local
 
 O arquivo privado por conta `alimentacao.json` guarda planos por letra da ficha ou descanso, receitas, refeições por data local e horário, a seleção de treino do dia e a lista de compras marcada. Não compõe `Estado`, exportação do treino, backup ou documentos do Firestore. Sem alteração de regras ou índices. Consulte [Alimentação](alimentacao.md) e [Privacidade](privacidade.md).
+
+### Referência diária da conta
+
+No banco geral, `planos/alimentacao-{uid}` contém alunoId e diario em JSON. O campo temNotas informa apenas disponibilidade. `planos/notas-alimentacao-{uid}` contém alunoId e notas em JSON. Gravação administrativa com o titular verificado. A regra existente para planos permite obter documento próprio e impede listagem e escrita do cliente. O módulo usa o UID da sessão verificada e confere alunoId. Consulta de notas exige servidor. Os documentos ficam fora da exportação de treino e não recebem consumo nem receitas. Excluir esses documentos requer ação administrativa.

@@ -75,6 +75,8 @@ class Rules(unittest.TestCase):
             "usuarios/staff": {"papel": "admin"},
             "usuarios/alice/sessoes/42": SESSION,
             "planos/p": {"alunoId": "alice"},
+            "planos/alimentacao-alice": {"alunoId": "alice", "diario": "teste"},
+            "planos/notas-alimentacao-alice": {"alunoId": "alice", "notas": "teste"},
             "planos/treino-12-tiago": {"alunoId": "alice"},
             "planos/p/treinos/A": {"nome": "Teste"},
             "app/versao": {"versionCode": 1},
@@ -117,7 +119,7 @@ class Rules(unittest.TestCase):
 
     def test_privacy(self):
         for path in ["usuarios/alice", "usuarios/alice/sessoes/42",
-                     "planos/p", "planos/p/treinos/A"]:
+                     "planos/p", "planos/p/treinos/A", "planos/notas-alimentacao-alice"]:
             self.access(path, "alice")
             self.access(path, "bob", status=403)
             self.access(path, "staff", admin=True, status=403)
@@ -126,6 +128,17 @@ class Rules(unittest.TestCase):
         self.access("planos/p/treinos", "alice")
         self.access("planos/p/treinos", "bob", status=403)
         self.access("usuarios/alice/sessoes/42", "bob", method="DELETE", status=403)
+
+    def test_plano_diario_privado(self):
+        caminho = "planos/alimentacao-alice"
+        self.access(caminho, "alice")
+        for pessoa in [None, "bob", "coach", "staff"]:
+            self.access(caminho, pessoa, status=403)
+        self.access(caminho, "alice", email_verified=False, status=403)
+        self.access("planos", "alice", status=403)
+        self.access(caminho, "alice", {"diario": "outra"}, status=403)
+        self.access("usuarios/alice", "fixture", dict(PROFILE, ativo=False))
+        self.access(caminho, "alice", status=403)
 
     def test_auditoria_de_vinculo(self):
         api = f"http://{HOST}/v1/"
