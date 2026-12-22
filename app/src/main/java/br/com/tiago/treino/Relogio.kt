@@ -60,17 +60,18 @@ internal fun semSobreposicao(periodos: List<PeriodoMi>): List<PeriodoMi> {
 internal fun cardioVisivel(atividades: List<Aerobico>, estado: Estado): List<Aerobico> {
     val periodos = atividades.associateBy { it.periodo }
     val manuais = estado.cardios.groupBy { diaIso(it.quando) }
-    val treinos = estado.sessoes.groupBy { diaIso(it.inicio) }
+    val horarios = estado.sessoes.mapNotNull { s -> s.periodoMi()?.let { s to it } }
+    val vinculados = estado.cardios.mapNotNull { it.sessaoId }.toSet()
     return semSobreposicao(periodos.keys.toList()).mapNotNull { periodo ->
         val atividade = periodos.getValue(periodo)
         val dia = atividade.dia
-        val sessoes = treinos[dia].orEmpty()
-        val simultaneas = sessoes.filter { it.periodoMi()?.intersecao(periodo) != null }
-        val treino = simultaneas.singleOrNull() ?: sessoes.singleOrNull()?.takeIf { s ->
+        val simultaneas = horarios.filter { it.second.intersecao(periodo) != null }.map { it.first }
+        val treino = if (simultaneas.isNotEmpty()) simultaneas.singleOrNull()
+        else estado.sessoes.singleOrNull { diaIso(it.inicio) == dia }?.takeIf { s ->
             val janela = s.periodoMi() ?: return@takeIf false
             periodo.inicio <= janela.fim + 3_600_000 && periodo.fim >= janela.inicio - 3_600_000
         }
-        if (manuais[dia].orEmpty().any {
+        if (treino?.id in vinculados || simultaneas.any { it.id in vinculados } || manuais[dia].orEmpty().any {
             it.minutos == 0 || it.sessaoId == null || treino == null || it.sessaoId == treino.id
         }) null else atividade.copy(sessaoId = treino?.id)
     }

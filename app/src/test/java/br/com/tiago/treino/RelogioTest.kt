@@ -60,6 +60,17 @@ class RelogioTest {
         assertNull(cardioVisivel(listOf(maisTarde), Estado(sessoes = listOf(s))).single().sessaoId)
     }
 
+    @Test fun cardioDepoisDaMeiaNoitePertenceAoTreinoIniciadoNaVespera() {
+        val meiaNoite = janelaDia(inicio).fim
+        val antes = meiaNoite - 15 * 60_000
+        val treino = Sessao(antes, "A", antes, meiaNoite + 30 * 60_000)
+        val cardio = Aerobico(PeriodoMi(meiaNoite + 5 * 60_000, meiaNoite + 25 * 60_000), "Esteira")
+        val estado = Estado(sessoes = listOf(treino))
+        assertEquals(antes, cardioVisivel(listOf(cardio), estado).single().sessaoId)
+        val manual = Cardio(1, antes, 20, treino.id)
+        assertTrue(cardioVisivel(listOf(cardio), estado.copy(cardios = listOf(manual))).isEmpty())
+    }
+
     @Test fun sonoCruzaMeiaNoiteSemContarEmDobro() {
         val dia = janelaDia(inicio)
         val noite = PeriodoMi(dia.inicio - 3600000, dia.inicio + 21600000)
