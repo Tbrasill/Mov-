@@ -327,7 +327,10 @@ class TreinoViewModel(
             if (e.apagadas.isNotEmpty()) salvar(estado.copy(apagadas = estado.apagadas - e.apagadas.toSet()), carimbar = false)
         }.addOnFailureListener {
             if (uid() == null) return@addOnFailureListener
-            registrarFalha(Falha.ENVIAR_BACKUP, it)
+            // whenAll encapsula a origem. Filtre os erros individuais antes de deduplicar.
+            tarefas.asSequence().mapNotNull { tarefa -> tarefa.exception }
+                .firstOrNull(::falhaInesperada)
+                ?.let { causa -> registrarFalha(Falha.ENVIAR_BACKUP, causa) }
             aviso?.cancel()
             SyncStatus.texto = "Não foi possível enviar o backup (será tentado de novo)."
             hashUsuario = 0; enviados.clear()
