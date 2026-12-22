@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -291,6 +293,19 @@ private fun Miniatura(id: String?, tamanho: Int, modifier: Modifier = Modifier) 
 private fun nomeBonito(n: String) = n.lowercase(PtBr).split(" ").joinToString(" ") { p -> p.replaceFirstChar { it.uppercase() } }
 
 @Composable
+internal fun LogoMove(altura: Dp) {
+    // O ponto ocupa uma margem própria, sem sobrepor ou alterar a arte original.
+    Image(
+        painterResource(R.drawable.logo_move),
+        contentDescription = "Movê",
+        modifier = Modifier.height(altura).drawBehind {
+            val raio = size.height * 0.08f
+            drawCircle(Lima, raio, Offset(size.width - raio, size.height - raio))
+        }.absolutePadding(right = altura * 0.22f),
+    )
+}
+
+@Composable
 private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit, comecar: (String, Long) -> Unit) {
     val e = vm.estado
     val atual = e.atual
@@ -301,7 +316,7 @@ private fun Home(vm: TreinoViewModel, ir: (Tela) -> Unit, comecar: (String, Long
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.logo_move), "Movê", Modifier.height(30.dp), alignment = Alignment.CenterStart, contentScale = ContentScale.Fit)
+                LogoMove(altura = 30.dp)
                 Spacer(Modifier.weight(1f))
                 Avatar(46.dp) { ir(Tela.Perfil) }
             }
