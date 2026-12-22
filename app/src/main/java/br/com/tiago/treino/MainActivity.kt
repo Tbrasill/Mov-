@@ -151,13 +151,14 @@ private fun AbrirConta(app: android.app.Application, uid: String) {
                     val texto = arquivos.estado.readText()
                     try {
                         json.decodeFromString<Estado>(texto)
-                    } catch (_: kotlinx.serialization.SerializationException) {
+                    } catch (erro: kotlinx.serialization.SerializationException) {
+                        registrarFalha(Falha.LER_ESTADO, erro)
                         arquivos.preservarEstadoInvalido()
                         Estado()
                     }
                 } else Estado()
                 arquivos to estado
-            }
+            }.onFailure { registrarFalha(Falha.ABRIR_CONTA, it) }
         }
     }
     val dados = abertura?.getOrNull()

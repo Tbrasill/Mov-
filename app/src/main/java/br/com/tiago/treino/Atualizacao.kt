@@ -137,7 +137,7 @@ fun ExigirAtualizacao(conteudo: @Composable () -> Unit) {
     LifecycleResumeEffect(Unit) {
         val busca = escopo.launch {
             try { nova = versaoNova(contexto) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                android.util.Log.w("Atualizacao", "Não foi possível verificar", e)
+                registrarFalha(Falha.CONSULTAR_VERSAO, e)
             }
         }
         onPauseOrDispose { busca.cancel() }
@@ -174,7 +174,10 @@ fun ExigirAtualizacao(conteudo: @Composable () -> Unit) {
                             instalar(contexto, arquivo)
                         }
                         catch (e: CancellationException) { throw e }
-                        catch (e: Exception) { erro = true }
+                        catch (e: Exception) {
+                            registrarFalha(Falha.INSTALAR_APK, e)
+                            erro = true
+                        }
                         finally { progresso = null }
                     }
                 },
