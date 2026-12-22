@@ -424,7 +424,7 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                             total == 1 -> if (feito.isEmpty()) "1 refeição pendente" else "1 refeição registrada"
                             else -> "${feito.size} de $total refeições registradas"
                         }
-                        if (!tentando) Linha("Ver refeições", resumo, R.drawable.move_alimentacao_garfo_e_faca) { tela = PaginaComida.DIARIO }
+                        Linha("Ver refeições", resumo, R.drawable.move_alimentacao_garfo_e_faca) { tela = PaginaComida.DIARIO }
                         if (previsto.isEmpty() && !tentando) Text("Monte seu plano para este dia ou registre uma refeição avulsa.")
                         Linha("Meus planos", "Montar ou editar por treino e descanso") { tela = PaginaComida.PLANOS }
                         Text("O plano da conta vem do Firebase. O diário, as receitas e os ajustes ficam neste aparelho.", fontSize = 12.sp)
@@ -475,6 +475,7 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                         val hoje = tela == PaginaComida.DIARIO
                         val consulta = tela == PaginaComida.PREVISAO
                         Text(vm.rotulo(if (hoje) atual else plano), fontWeight = FontWeight.Bold)
+                        if (hoje && tentando && atual !in d.planos) Text("Buscando o plano da conta…", fontSize = 13.sp)
                         if (hoje && feito.isNotEmpty()) Text("As refeições registradas mantêm os itens originais mesmo se o treino mudar.", fontSize = 13.sp)
                         for (h in horarios) {
                             val lista = if (hoje) feito[h] ?: previsto[h] else cardapio[h]
@@ -507,8 +508,17 @@ private fun PainelComida(vm: TreinoViewModel, c: ControleAlimentar, d: DiarioAli
                     }
                     PaginaComida.COMER, PaginaComida.EDITAR -> {
                         val registrar = tela == PaginaComida.COMER
-                        var itens by remember { mutableStateOf((if (registrar) feito[hora] else null) ?: cardapio[hora].orEmpty()) }
+                        // Uma resposta tardia do Firebase nunca deve substituir uma edição em andamento.
+                        var itens by remember {
+                            mutableStateOf(if (registrar) feito[hora] ?: previsto[hora].orEmpty() else cardapio[hora].orEmpty())
+                        }
                         LegendaComida(iconesRefeicao.getValue(hora), hora)
+                        if (registrar && itens.isEmpty()) {
+                            if (tentando && atual !in d.planos) Text("Buscando o plano da conta…", fontSize = 13.sp)
+                            previsto[hora]?.let { planejado ->
+                                TextButton(onClick = { itens = planejado }) { Text("Usar refeição prevista") }
+                            }
+                        }
                         Bloco {
                             EditarItens(itens) { itens = it }
                             if (registrar && itens.isNotEmpty()) {
