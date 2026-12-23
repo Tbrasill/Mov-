@@ -8,6 +8,8 @@ Use o [Guia de design do Movê](docs/design.md) em toda implementação. Confira
 
 ## Coordenação e entrega
 
+- Tudo do Movê fica dentro da pasta do projeto. Crie worktrees somente em `frentes/` (ignorada pelo Git neste computador), nunca ao lado do projeto nem em `/private/tmp`.
+
 Para commits, PRs, CI, promoção e rollout siga [Entrega e recuperação](docs/engineering/publicacao.md). Confirme os checks do SHA e a árvore promovida antes de distribuir.
 
 Acione **Dana Scully** (`dana-scully`) para registrar falhas observáveis da IA e dos agentes durante a sessão e preparar evals reproduzíveis. Siga o [guia de evals](docs/engineering/evals.md). Exporte todos os evals do Movê para `/Users/imated/Desktop/EVAL/Movê`, com o título **DD/MM/AAAA - Nome da sessão**.

@@ -108,6 +108,12 @@ class Rules(unittest.TestCase):
         self.access(path, "alice", method="DELETE")
         self.access(path, "alice", SESSION)
         self.access(path, "alice", dict(SESSION, fim=123))
+        # Versão nova: partes e ajustes são opcionais; o formato anterior segue aceito acima.
+        novo = dict(SESSION, partes={"Supino#3": [{"kg": "22.5", "reps": "8"}]}, ajustes={"Supino#3": "=3"})
+        self.access(path, "alice", novo)
+        self.access("usuarios/alice", "alice", dict(PROFILE, atual=novo))
+        for change in [dict(partes=[]), dict(ajustes="sobe")]:
+            self.access(path, "alice", SESSION | change, status=403)
         for change in [dict(id=43), dict(relato=[]), dict(extra=True)]:
             self.access(path, "alice", SESSION | change, status=403)
         for change in [dict(papel="admin"), dict(ativo=True), dict(planoId="x"),

@@ -29,6 +29,18 @@ No **Guia**, mostre os planos como opções de consulta, com total diário e nú
 
 O redesenho aprovado em prévia foi implementado no Compose para Hoje, a biblioteca do Guia e os detalhes. O Android usa a quantidade de refeições e os horários fornecidos pelo plano ou pelo diário. O plano da conta pode informar energia e macros sem informar micros. Os planos locais calculam nutrientes a partir dos itens disponíveis no catálogo.
 
+### Registro do treino
+
+Prévia aprovada em 23/12/2026 e implementada no Compose. Conferida em emulador, 360 dp, com dados fictícios. Ainda não validada em aparelho físico.
+
+- Três blocos recolhidos: **Alongamento, mobilidade e abdômen**, **Treino** e **Cardio**. O cronômetro segue no botão flutuante e na barra do rodapé. Não há contagem automática. Tocar no tempo de descanso inicia o timer.
+- Exercício fechado mostra ordem ou ✓, categoria, séries, repetições e técnica. Aberto, mostra séries e repetições, vídeo, técnica, observações, máquina e evolução.
+- Uma série por vez, com cápsulas do que foi feito hoje ou da última vez. Em branco, repete o histórico. O app não calcula aumento de carga.
+- Drop set, Rest-Pause, Muscle round e Método 3/7 registram partes, listadas abaixo das cápsulas.
+- ↑ e ↓ só sinalizam o próximo treino. **=** aponta outra série.
+- A Malu avisa a conclusão e o próximo exercício abre.
+- Finalizar pede duas confirmações. A primeira lista o que falta.
+
 ## Navegação
 
 A seta do cabeçalho e o gesto ou botão **Voltar** do Android usam o mesmo destino na mesma etapa. Registre a origem ao abrir um detalhe que tenha mais de uma entrada. Preserve a aba, o dia ou o mês e a ficha de origem quando eles definem o contexto da tarefa.

@@ -91,3 +91,11 @@ Revisão de Íris, com referência às mensagens 01, 05 e 07 da conversa de orig
 O titular autorizou a inclusão do plano completo na conta do Firebase, separadamente do diário local. Refeições, quantidades, valores declarados e orientação de água ficam em documento de plano com leitura individual pelo dono verificado e ativo. As anotações de saúde têm documento próprio e só são exibidas após leitura online autorizada. O aplicativo confere o identificador do titular antes e depois da leitura. Administradores de infraestrutura com acesso privilegiado ainda podem ler os documentos. Sem permissão nova no Android ou ampliação de regras.
 
 Risco alto em caso de vínculo incorreto. Conferir titular, vínculo recíproco e documento na gravação e releitura. As regras do cliente negam listagem e acesso de outras contas. A tabela de horários ajustados e as cópias das refeições confirmadas ficam na área local por conta, sem notas. O SDK do Firestore pode armazenar documentos no cache privado do dispositivo. A leitura de refeições em cache pode preceder a constatação de uma revogação offline. Excluir o diário não limpa esse cache nem os documentos remotos. O plano permanece no Firebase até remoção administrativa solicitada pelo titular. Para retirar os dados do dispositivo, limpar os dados do app também remove o diário. Reavaliar acesso e retenção antes de qualquer expansão. Testes somente com perfis fictícios.
+
+## Partes e marcações do registro de treino · 23/12/2026
+
+- **O que muda** — A sessão passa a guardar pesos e repetições de drops, pausas e blocos, e a marcação opcional por série para o próximo treino. Mesma finalidade, titular, destino (estado local e usuarios/{uid}) e retenção das cargas e repetições. Sem novo destinatário, permissão ou telemetria.
+- **Regras** — sessaoValida aceita `partes` e `ajustes` como mapas opcionais. Sem ampliação de quem lê ou escreve.
+- **Exclusão** — Desmarcar uma série ou apagar o treino remove os dois campos junto.
+- **Risco** — Baixo e incremental. O resumo que o titular compartilha com o treinador passa a incluir as partes.
+- **Revisão** — Feita pela sessão principal seguindo este roteiro. Sem revisão independente de Íris nesta entrega.

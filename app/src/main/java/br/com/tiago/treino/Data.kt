@@ -90,6 +90,10 @@ data class Sessao(
     val maquinas: Map<String, String> = emptyMap(),
     /** Repetições feitas em cada série (opcional; mesma chave das cargas). */
     val reps: Map<String, String> = emptyMap(),
+    /** Drops, pausas ou blocos da série com técnica (mesma chave). */
+    val partes: Map<String, List<Parte>> = emptyMap(),
+    /** Marcação da série para o próximo treino (mesma chave). */
+    val ajustes: Map<String, String> = emptyMap(),
 )
 
 /** Cardio em minutos: avulso num dia ou ligado a um treino (`sessaoId`). Não conta série nem mexe na sequência. */
@@ -165,6 +169,8 @@ class TreinoViewModel(
 ) : AndroidViewModel(app) {
     // Só a rota sobrevive à recriação da atividade. Nunca gravar no Estado do treino.
     internal var caminhoPerfil: List<PaginaPerfil> = emptyList()
+    /** Digitado e ainda não registrado, por sessão e série: resiste a trocar de série ou recolher o bloco. */
+    internal val rascunhos = androidx.compose.runtime.mutableStateMapOf<String, Rascunho>()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
     private val arquivo = arquivos.estado
 
@@ -416,23 +422,32 @@ class TreinoViewModel(
 
     fun apagarCardio(id: Long) = salvar(estado.copy(cardios = estado.cardios.filterNot { it.id == id }, cardiosApagados = estado.cardiosApagados + id))
 
-    fun setCarga(chave: String, valor: String) {
-        val a = estado.atual ?: return
-        salvar(estado.copy(atual = a.copy(cargas = a.cargas + (chave to valor))))
-    }
-
-    /** Marca a série como feita e guarda as repetições, se informadas (opcional). */
-    fun registrarSerie(chave: String, reps: String) {
+    /** Grava a série inteira de uma vez, para o backup nunca levar meia série. */
+    fun registrarSerie(chave: String, kg: String, reps: String, partes: List<Parte>) {
         val a = estado.atual ?: return
         val v = reps.filter { it.isDigit() }.take(3)
-        val feitos = if (chave !in a.feitos) a.feitos + chave else a.feitos
-        salvar(estado.copy(atual = a.copy(reps = if (v.isEmpty()) a.reps - chave else a.reps + (chave to v), feitos = feitos)))
+        salvar(estado.copy(atual = a.copy(
+            cargas = if (kg.isBlank()) a.cargas - chave else a.cargas + (chave to kg),
+            reps = if (v.isEmpty()) a.reps - chave else a.reps + (chave to v),
+            partes = if (partes.isEmpty()) a.partes - chave else a.partes + (chave to partes),
+            feitos = if (chave !in a.feitos) a.feitos + chave else a.feitos,
+        )))
     }
 
     fun desmarcarSerie(chave: String) {
         val a = estado.atual ?: return
-        salvar(estado.copy(atual = a.copy(reps = a.reps - chave, feitos = a.feitos - chave)))
+        salvar(estado.copy(atual = a.copy(cargas = a.cargas - chave, reps = a.reps - chave, partes = a.partes - chave, ajustes = a.ajustes - chave, feitos = a.feitos - chave)))
     }
+
+    /** `marca` nula remove a marcação. */
+    fun marcarAjuste(chave: String, marca: String?) {
+        val a = estado.atual ?: return
+        salvar(estado.copy(atual = a.copy(ajustes = if (marca == null) a.ajustes - chave else a.ajustes + (chave to marca))))
+    }
+
+    /** Última vez desta série, sem misturar máquinas. */
+    internal fun anterior(ex: Exercicio, i: Int): Anterior =
+        escolherAnterior(estado.sessoes, ex.nome, chave(ex, i), maquinaDe(ex)) { if (ex.carga) ultimaCarga(ex, i) else null }
 
     fun alternarFeito(chave: String) {
         val a = estado.atual ?: return
@@ -521,6 +536,12 @@ class TreinoViewModel(
             treino(s.letra)?.exercicios?.forEach { ex ->
                 val cargas = ex.series.indices.mapNotNull { i -> s.cargas[chave(ex, i)]?.takeIf { it.isNotBlank() }?.replace('.', ',') }
                 if (cargas.isNotEmpty()) t.append("• ${ex.nome}: ${cargas.joinToString(" / ")} kg\n")
+                ex.series.indices.forEach { i ->
+                    val k = chave(ex, i)
+                    s.partes[k]?.takeIf { it.isNotEmpty() }?.let { p ->
+                        t.append("  ${ex.nome}, ${i + 1}ª série: ${resumoPartes(tecnicaDaSerie(ex, i), s.cargas[k], s.reps[k], p)}\n")
+                    }
+                }
             }
             if (s.relato.isNotBlank()) t.append("Relato: ${s.relato}\n")
         }
@@ -557,14 +578,6 @@ class TreinoViewModel(
     /** Aviso do microciclo que acabou de fechar (ex.: enviar fotos e relatório), até o primeiro treino do novo. */
     val avisoPendente: String?
         get() = if (estado.sessoes.none { it.microciclo == estado.microciclo }) microciclo(estado.microciclo - 1)?.aviso else null
-
-    /** Carga sugerida (meio da faixa de progressão, em múltiplos de 0,5 kg) quando a meta do microciclo é aumentar. */
-    fun cargaSugerida(ex: Exercicio, i: Int): String? {
-        val m = metaAtual ?: return null
-        if (m.pctMax <= 0) return null
-        val base = ultimaCarga(ex, i)?.toDoubleOrNull() ?: return null
-        return fmtKg(Math.round(base * (1 + (m.pctMin + m.pctMax) / 200) * 2) / 2.0)
-    }
 
     /** Faixa de carga sugerida quando a meta do microciclo é progredir em %, sobre a última carga. */
     fun faixaSugerida(ex: Exercicio, i: Int): String? {
