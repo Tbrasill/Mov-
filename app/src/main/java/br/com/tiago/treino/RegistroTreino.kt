@@ -102,13 +102,16 @@ internal fun escolherAnterior(sessoes: List<Sessao>, nome: String, chave: String
     return Anterior(s.cargas[chave]?.takeIf { it.isNotBlank() } ?: cargaDaMaquina(), s.reps[chave], s.partes[chave].orEmpty(), s.ajustes[chave])
 }
 
-/** O que foi digitado numa série ainda não registrada. `partes` nulo: o usuário não mexeu nelas. */
-internal data class Rascunho(val kg: String = "", val reps: String = "", val partes: List<Parte>? = null)
+/** O que foi digitado numa série ainda não registrada. Listas nulas: o usuário não mexeu nas partes. */
+internal data class Rascunho(val kg: String = "", val reps: String = "", val partes: List<Parte>? = null, val anteriores: List<Parte>? = null, val origem: List<Parte>? = null) {
+    /** O histórico reindexado só vale para a origem de onde saiu; trocar de máquina volta ao dela. */
+    fun historico(atual: List<Parte>) = anteriores?.takeIf { origem == atual } ?: atual
+}
 
 /**
- * Remove uma parte. O histórico é achado pela posição, então as partes seguintes já levam escrito o que
- * herdariam, para não passar a repetir o número da linha vizinha.
+ * Remove uma parte junto com o histórico da mesma posição, para cada linha seguinte continuar com o seu.
+ * Quem não tinha histórico continua sem.
  */
-internal fun removerParte(partes: List<Parte>, anteriores: List<Parte>, n: Int): List<Parte> = partes.mapIndexed { i, p ->
-    if (i <= n) p else Parte(p.kg.ifBlank { anteriores.getOrNull(i)?.kg.orEmpty() }, p.reps.ifBlank { anteriores.getOrNull(i)?.reps.orEmpty() })
-}.filterIndexed { i, _ -> i != n }
+internal fun removerParte(partes: List<Parte>, anteriores: List<Parte>, n: Int): Pair<List<Parte>, List<Parte>> =
+    partes.filterIndexed { i, _ -> i != n } to
+        List(maxOf(partes.size, anteriores.size)) { anteriores.getOrNull(it) ?: Parte() }.filterIndexed { i, _ -> i != n }

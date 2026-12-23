@@ -60,9 +60,24 @@ class RegistroTreinoTest {
 
     @Test fun removerDropNaoTrocaOHistoricoDosSeguintes() {
         val antes = listOf(Parte("20", "8"), Parte("15", "6"))
-        val resto = removerParte(listOf(Parte(), Parte(kg = "14")), antes, 0)
-        assertEquals(listOf(Parte("14", "6")), partesPreenchidas(Tecnica.DROP, resto, antes))
-        assertEquals(listOf(Parte()), removerParte(listOf(Parte(), Parte()), antes, 1))
+        val (resto, refs) = removerParte(listOf(Parte(), Parte(kg = "14")), antes, 0)
+        assertEquals(listOf(Parte("14", "6")), partesPreenchidas(Tecnica.DROP, resto, refs))
+    }
+
+    @Test fun dropNovoSemHistoricoNaoHerdaODoRemovido() {
+        val antes = listOf(Parte("20", "8"))
+        val (resto, refs) = removerParte(listOf(Parte(), Parte()), antes, 0)
+        assertEquals(emptyList<Parte>(), partesPreenchidas(Tecnica.DROP, resto, refs))
+        val (digitado, outras) = removerParte(listOf(Parte(), Parte(reps = "5")), antes, 0)
+        assertEquals(listOf(Parte("", "5")), partesPreenchidas(Tecnica.DROP, digitado, outras))
+    }
+
+    @Test fun trocarDeMaquinaDescartaOHistoricoReindexado() {
+        val azul = listOf(Parte("20", "8"), Parte("15", "6"))
+        val preta = listOf(Parte("40", "8"))
+        val r = Rascunho(anteriores = listOf(Parte("15", "6")), origem = azul)
+        assertEquals(listOf(Parte("15", "6")), r.historico(azul))
+        assertEquals(preta, r.historico(preta))
     }
 
     @Test fun resumoMostraTodosOsDrops() {
