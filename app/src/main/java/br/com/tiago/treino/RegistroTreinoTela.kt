@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -88,15 +92,23 @@ private fun soDigitos(v: String) = v.filter { it.isDigit() }.take(3)
 private fun CampoSerie(valor: String, dica: String?, rotulo: String, decimal: Boolean, modifier: Modifier, mudar: (String) -> Unit) {
     val unidade = if (decimal) "kg" else "reps"
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
+        // BasicTextField: o respiro interno do campo do Material quebrava "22,5" nas linhas de drop.
+        BasicTextField(
             value = if (decimal) kgBr(valor) else valor,
             onValueChange = { mudar(if (decimal) limpaCarga(it) else soDigitos(it)) },
-            placeholder = { Text(dica?.let { if (decimal) kgBr(it) else it }.orEmpty(), color = Suave, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, textAlign = TextAlign.Center, color = Texto),
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.weight(1f).semantics { contentDescription = rotulo },
+            decorationBox = { campo ->
+                Box(
+                    Modifier.fillMaxWidth().height(48.dp).border(1.dp, Suave, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (valor.isEmpty()) Text(dica?.let { if (decimal) kgBr(it) else it }.orEmpty(), color = Suave, fontSize = 16.sp, maxLines = 1)
+                    campo()
+                }
+            },
         )
         Spacer(Modifier.width(4.dp))
         Text(unidade, color = Suave, fontSize = 12.sp)
@@ -109,10 +121,10 @@ private fun CamposDePartes(tecnica: Tecnica, partes: List<Parte>, anteriores: Li
     partes.forEachIndexed { n, p ->
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val nome = "${tecnica.parte} ${if (tecnica == Tecnica.DROP) n + 1 else n + 2}"
-            Text(nome, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(54.dp))
+            Text(nome, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(48.dp))
             if (tecnica == Tecnica.DROP) CampoSerie(p.kg, anteriores.getOrNull(n)?.kg, "Peso: $nome", true, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(kg = v) else a }) }
             CampoSerie(p.reps, anteriores.getOrNull(n)?.reps, "Repetições: $nome", false, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(reps = v) else a }) }
-            IconButton(onClick = { mudar(partes.filterIndexed { i, _ -> i != n }) }) { Icon(Icons.Default.Close, "Remover $nome", tint = Suave) }
+            IconButton(onClick = { mudar(partes.filterIndexed { i, _ -> i != n }) }, modifier = Modifier.width(32.dp)) { Icon(Icons.Default.Close, "Remover $nome", tint = Suave) }
         }
     }
     TextButton(onClick = { mudar(partes + Parte()) }) { Text(tecnica.adicionar, color = LaranjaTexto, fontWeight = FontWeight.Bold) }
@@ -127,29 +139,37 @@ private fun TituloTecnica(tecnica: Tecnica) {
 @Composable
 private fun Capsula(numero: Int, feita: Boolean, atual: Boolean, kg: String?, reps: String?, meta: String, marca: String?, extras: Int, tecnica: Boolean, carga: Boolean, cor: Color, modifier: Modifier, tocar: () -> Unit) {
     val selo = seloMarca(marca)
-    val principal = if (!carga) reps?.let { "$it reps" } ?: meta else kg?.let { "${kgBr(it)} kg" } ?: "— kg"
-    val segunda = if (!carga) "série $numero" else reps?.let { "$it reps" } ?: meta
-    Box(modifier.heightIn(min = 58.dp)) {
+    // Marca, número e unidade com tamanhos diferentes para "=1ª 32,5kg" caber numa cápsula estreita.
+    val principal = buildAnnotatedString {
+        if (selo.isNotEmpty()) withStyle(SpanStyle(fontSize = 11.sp, color = LaranjaTexto)) { append("$selo ") }
+        if (!carga) append(reps ?: meta) else {
+            append(kg?.let(::kgBr) ?: "—")
+            withStyle(SpanStyle(fontSize = 10.sp, color = Suave)) { append("kg") }
+        }
+    }
+    val segunda = if (!carga) "reps" else reps?.let { "$it reps" } ?: meta
+    // Os selos ficam na borda de cima, fora da área do texto.
+    Box(modifier) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(28.dp)).background(if (feita) Pessego else Cartao)
-                .then(if (atual) Modifier.border(BorderStroke(1.5.dp, Lima), RoundedCornerShape(28.dp)) else Modifier)
-                .clickable(onClickLabel = if (feita) "Corrigir série $numero" else "Escolher série $numero", onClick = tocar).padding(horizontal = 3.dp, vertical = 8.dp),
+            Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(22.dp)).background(if (feita) Pessego else Cartao)
+                .then(if (atual) Modifier.border(BorderStroke(1.5.dp, Lima), RoundedCornerShape(22.dp)) else Modifier)
+                .clickable(onClickLabel = if (feita) "Corrigir série $numero" else "Escolher série $numero", onClick = tocar).padding(start = 2.dp, end = 2.dp, top = 11.dp, bottom = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            Text(if (selo.isEmpty()) principal else "$selo $principal", fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 15.sp)
+            Text(principal, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false)
             Text(segunda, color = Suave, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
         }
         Box(
-            Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(if (feita) cor else Cartao2)
+            Modifier.align(Alignment.TopEnd).size(17.dp).clip(CircleShape).background(if (feita) cor else Cartao2)
                 .semantics { contentDescription = if (feita) "Série $numero feita" else "Série $numero" },
             contentAlignment = Alignment.Center,
         ) {
             if (feita) Icon(Icons.Default.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
-            else Text("$numero", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Suave)
+            else Text("$numero", fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, color = Suave)
         }
         if (tecnica) Text(
-            if (extras > 0) "⚡+$extras" else "⚡", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = LaranjaTexto,
-            modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(50)).background(Pessego).border(1.dp, Lima, RoundedCornerShape(50)).padding(horizontal = 5.dp),
+            if (extras > 0) "⚡+$extras" else "⚡", fontSize = 9.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, color = LaranjaTexto,
+            modifier = Modifier.align(Alignment.TopStart).clip(RoundedCornerShape(50)).background(Pessego).border(1.dp, Lima, RoundedCornerShape(50)).padding(horizontal = 4.dp),
         )
     }
 }
@@ -183,26 +203,26 @@ internal fun ExercicioSessao(
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(Fundo).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.clickable(enabled = ex.videos.isNotEmpty(), onClickLabel = "Ver vídeo") { abrirVideo(ex, false) }) {
-                Miniatura(ex.videos.firstOrNull(), 56)
+                Miniatura(ex.videos.firstOrNull(), 48)
                 if (ex.videos.isNotEmpty()) Box(Modifier.align(Alignment.Center).size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.PlayArrow, "Vídeo", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            Text(ex.nome, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f).clickable(onClickLabel = "Recolher exercício", onClick = recolher))
+            Spacer(Modifier.width(8.dp))
+            Text(ex.nome, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f).clickable(onClickLabel = "Recolher exercício", onClick = recolher))
             ex.descanso.takeIf { it != "00:00" }?.let { d ->
                 Box(
                     Modifier.heightIn(min = 48.dp).clickable(onClickLabel = "Iniciar descanso") { Cronometro.regressivo(descansoSegundos(d)) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Row(Modifier.clip(RoundedCornerShape(50)).border(1.dp, Lima, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clip(RoundedCornerShape(50)).border(1.dp, Lima, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.move_treino_intervalo), "Intervalo", Modifier.size(14.dp), tint = Lima)
                         Spacer(Modifier.width(4.dp))
                         Text(d, color = LaranjaTexto, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            IconButton(onClick = recolher) { Icon(Icons.Default.KeyboardArrowUp, "Recolher", tint = Suave) }
+            IconButton(onClick = recolher, modifier = Modifier.width(32.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Recolher", tint = Suave) }
         }
         Spacer(Modifier.height(8.dp))
         Etiquetas(ex, null)
@@ -239,7 +259,7 @@ internal fun ExercicioSessao(
         val cabem = ex.series.size <= 4
         Row(
             (if (cabem) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())).padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             ex.series.forEachIndexed { i, meta ->
                 val k = chave(ex, i)
@@ -304,10 +324,10 @@ internal fun ExercicioSessao(
             Text("Série ${j + 1} de ${ex.series.size} · meta ${ex.series[j]}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             if (tecnica != null) TituloTecnica(tecnica)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (temPartes) Text(if (tecnica == Tecnica.DROP) "Inicial" else "${tecnica!!.parte} 1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(54.dp))
+                if (temPartes) Text(if (tecnica == Tecnica.DROP) "Inicial" else "${tecnica!!.parte} 1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(48.dp))
                 if (ex.carga) CampoSerie(kg, base, "Peso", true, Modifier.weight(1f)) { kg = it }
                 CampoSerie(reps, a.reps, "Repetições", false, Modifier.weight(1f)) { reps = it }
-                if (temPartes) Spacer(Modifier.width(48.dp))
+                if (temPartes) Spacer(Modifier.width(32.dp))
             }
             if (temPartes) CamposDePartes(tecnica!!, partes, a.partes) { texto = escreverPartes(it) }
             Button(
