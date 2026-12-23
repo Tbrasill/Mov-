@@ -58,6 +58,13 @@ class RegistroTreinoTest {
         assertEquals(emptyList<Parte>(), partesPreenchidas(Tecnica.BACK_OFF, listOf(Parte("1", "1")), emptyList()))
     }
 
+    @Test fun removerDropNaoTrocaOHistoricoDosSeguintes() {
+        val antes = listOf(Parte("20", "8"), Parte("15", "6"))
+        val resto = removerParte(listOf(Parte(), Parte(kg = "14")), antes, 0)
+        assertEquals(listOf(Parte("14", "6")), partesPreenchidas(Tecnica.DROP, resto, antes))
+        assertEquals(listOf(Parte()), removerParte(listOf(Parte(), Parte()), antes, 1))
+    }
+
     @Test fun resumoMostraTodosOsDrops() {
         assertEquals("30 kg × 10 → 22,5 kg × 8 → 17,5 kg × 6", resumoPartes(Tecnica.DROP, "30", "10", listOf(Parte("22.5", "8"), Parte("17.5", "6"))))
         assertEquals("20 kg · 10 + 4 reps", resumoPartes(Tecnica.PAUSA, "20", "10", listOf(Parte(reps = "4"))))

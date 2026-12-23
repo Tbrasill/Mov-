@@ -101,3 +101,14 @@ internal fun escolherAnterior(sessoes: List<Sessao>, nome: String, chave: String
     val s = (if (conheceMaquina) feitas.firstOrNull(::naMaquina) else feitas.firstOrNull()) ?: return Anterior(kg = cargaDaMaquina())
     return Anterior(s.cargas[chave]?.takeIf { it.isNotBlank() } ?: cargaDaMaquina(), s.reps[chave], s.partes[chave].orEmpty(), s.ajustes[chave])
 }
+
+/** O que foi digitado numa série ainda não registrada. `partes` nulo: o usuário não mexeu nelas. */
+internal data class Rascunho(val kg: String = "", val reps: String = "", val partes: List<Parte>? = null)
+
+/**
+ * Remove uma parte. O histórico é achado pela posição, então as partes seguintes já levam escrito o que
+ * herdariam, para não passar a repetir o número da linha vizinha.
+ */
+internal fun removerParte(partes: List<Parte>, anteriores: List<Parte>, n: Int): List<Parte> = partes.mapIndexed { i, p ->
+    if (i <= n) p else Parte(p.kg.ifBlank { anteriores.getOrNull(i)?.kg.orEmpty() }, p.reps.ifBlank { anteriores.getOrNull(i)?.reps.orEmpty() })
+}.filterIndexed { i, _ -> i != n }

@@ -129,7 +129,7 @@ private fun CamposDePartes(tecnica: Tecnica, partes: List<Parte>, anteriores: Li
             Text(nome, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(48.dp))
             if (tecnica == Tecnica.DROP) CampoSerie(p.kg, anteriores.getOrNull(n)?.kg, "Peso: $nome", true, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(kg = v) else a }) }
             CampoSerie(p.reps, anteriores.getOrNull(n)?.reps, "Repetições: $nome", false, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(reps = v) else a }) }
-            IconButton(onClick = { mudar(partes.filterIndexed { i, _ -> i != n }) }, modifier = Modifier.width(32.dp)) { Icon(Icons.Default.Close, "Remover $nome", tint = Suave) }
+            IconButton(onClick = { mudar(removerParte(partes, anteriores, n)) }, modifier = Modifier.width(32.dp)) { Icon(Icons.Default.Close, "Remover $nome", tint = Suave) }
         }
     }
     TextButton(onClick = { mudar(partes + Parte()) }) { Text(tecnica.adicionar, color = LaranjaTexto, fontWeight = FontWeight.Bold) }
@@ -320,24 +320,26 @@ internal fun ExercicioSessao(
             val a = anteriores[j]
             val tecnica = tecnicaDaSerie(ex, j)
             val base = pesoBase(j, ::hoje, { anteriores.getOrNull(it) ?: Anterior() })
-            // Uma carga digitada antes desta tela existir continua no campo.
-            var kg by rememberSaveable(sessao.id, k) { mutableStateOf(sessao.cargas[k].orEmpty()) }
-            var reps by rememberSaveable(sessao.id, k) { mutableStateOf("") }
             val temPartes = tecnica != null && tecnica != Tecnica.BACK_OFF
-            var texto by rememberSaveable(sessao.id, k) { mutableStateOf(escreverPartes(List(if (temPartes) a.partes.size.takeIf { it > 0 } ?: tecnica!!.partesIniciais else 0) { Parte() })) }
-            val partes = lerPartes(texto)
+            val chaveRascunho = "${sessao.id}|$k"
+            // Uma carga digitada antes desta tela existir continua no campo.
+            val rascunho = vm.rascunhos[chaveRascunho] ?: Rascunho(kg = sessao.cargas[k].orEmpty())
+            val kg = rascunho.kg
+            val reps = rascunho.reps
+            val partes = rascunho.partes ?: List(if (temPartes) a.partes.size.takeIf { it > 0 } ?: tecnica!!.partesIniciais else 0) { Parte() }
             Text("Série ${j + 1} de ${ex.series.size} · meta ${ex.series[j]}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             if (tecnica != null) TituloTecnica(tecnica)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (temPartes) Text(if (tecnica == Tecnica.DROP) "Inicial" else "${tecnica!!.parte} 1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(48.dp))
-                if (ex.carga) CampoSerie(kg, base, "Peso", true, Modifier.weight(1f)) { kg = it }
-                CampoSerie(reps, a.reps, "Repetições", false, Modifier.weight(1f)) { reps = it }
+                if (ex.carga) CampoSerie(kg, base, "Peso", true, Modifier.weight(1f)) { vm.rascunhos[chaveRascunho] = rascunho.copy(kg = it) }
+                CampoSerie(reps, a.reps, "Repetições", false, Modifier.weight(1f)) { vm.rascunhos[chaveRascunho] = rascunho.copy(reps = it) }
                 if (temPartes) Spacer(Modifier.width(32.dp))
             }
-            if (temPartes) CamposDePartes(tecnica!!, partes, a.partes) { texto = escreverPartes(it) }
+            if (temPartes) CamposDePartes(tecnica!!, partes, a.partes) { vm.rascunhos[chaveRascunho] = rascunho.copy(partes = it) }
             Button(
                 onClick = {
                     vm.registrarSerie(k, if (ex.carga) kg.ifBlank { base.orEmpty() } else "", reps.ifBlank { a.reps.orEmpty() }, partesPreenchidas(tecnica, partes, a.partes))
+                    vm.rascunhos.remove(chaveRascunho)
                     ultima = j; escolhida = -1; escolhendoIgual = false
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp),

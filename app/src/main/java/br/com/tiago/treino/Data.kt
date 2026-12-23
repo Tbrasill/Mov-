@@ -169,6 +169,8 @@ class TreinoViewModel(
 ) : AndroidViewModel(app) {
     // Só a rota sobrevive à recriação da atividade. Nunca gravar no Estado do treino.
     internal var caminhoPerfil: List<PaginaPerfil> = emptyList()
+    /** Digitado e ainda não registrado, por sessão e série: resiste a trocar de série ou recolher o bloco. */
+    internal val rascunhos = androidx.compose.runtime.mutableStateMapOf<String, Rascunho>()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
     private val arquivo = arquivos.estado
 
