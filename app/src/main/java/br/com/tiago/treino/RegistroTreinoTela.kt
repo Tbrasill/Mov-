@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -91,6 +93,8 @@ private fun soDigitos(v: String) = v.filter { it.isDigit() }.take(3)
 @Composable
 private fun CampoSerie(valor: String, dica: String?, rotulo: String, decimal: Boolean, modifier: Modifier, mudar: (String) -> Unit) {
     val unidade = if (decimal) "kg" else "reps"
+    val toques = remember { MutableInteractionSource() }
+    val focado by toques.collectIsFocusedAsState()
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // BasicTextField: o respiro interno do campo do Material quebrava "22,5" nas linhas de drop.
         BasicTextField(
@@ -99,10 +103,11 @@ private fun CampoSerie(valor: String, dica: String?, rotulo: String, decimal: Bo
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, textAlign = TextAlign.Center, color = Texto),
             keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            interactionSource = toques,
             modifier = Modifier.weight(1f).semantics { contentDescription = rotulo },
             decorationBox = { campo ->
                 Box(
-                    Modifier.fillMaxWidth().height(48.dp).border(1.dp, Suave, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp),
+                    Modifier.fillMaxWidth().height(48.dp).border(if (focado) 2.dp else 1.dp, if (focado) Lima else Suave, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (valor.isEmpty()) Text(dica?.let { if (decimal) kgBr(it) else it }.orEmpty(), color = Suave, fontSize = 16.sp, maxLines = 1)

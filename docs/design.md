@@ -31,7 +31,7 @@ O redesenho aprovado em prévia foi implementado no Compose para Hoje, a bibliot
 
 ### Registro do treino
 
-Prévia aprovada em 23/12/2026 e implementada no Compose. Ainda não validada em aparelho.
+Prévia aprovada em 23/12/2026 e implementada no Compose. Conferida em emulador, 360 dp, com dados fictícios. Ainda não validada em aparelho físico.
 
 - Três blocos recolhidos: **Alongamento, mobilidade e abdômen**, **Treino** e **Cardio**. O cronômetro segue no botão flutuante e na barra do rodapé. Não há contagem automática. Tocar no tempo de descanso inicia o timer.
 - Exercício fechado mostra ordem ou ✓, categoria, séries, repetições e técnica. Aberto, mostra séries e repetições, vídeo, técnica, observações, máquina e evolução.
