@@ -327,7 +327,7 @@ internal fun ExercicioSessao(
             val kg = rascunho.kg
             val reps = rascunho.reps
             val partes = rascunho.partes ?: List(if (temPartes) a.partes.size.takeIf { it > 0 } ?: tecnica!!.partesIniciais else 0) { Parte() }
-            val historico = rascunho.anteriores ?: a.partes
+            val historico = rascunho.historico(a.partes)
             Text("Série ${j + 1} de ${ex.series.size} · meta ${ex.series[j]}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
             if (tecnica != null) TituloTecnica(tecnica)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -338,7 +338,7 @@ internal fun ExercicioSessao(
             }
             if (temPartes) CamposDePartes(tecnica!!, partes, historico, { vm.rascunhos[chaveRascunho] = rascunho.copy(partes = it) }) { n ->
                 val (restantes, referencias) = removerParte(partes, historico, n)
-                vm.rascunhos[chaveRascunho] = rascunho.copy(partes = restantes, anteriores = referencias)
+                vm.rascunhos[chaveRascunho] = rascunho.copy(partes = restantes, anteriores = referencias, origem = a.partes)
             }
             Button(
                 onClick = {

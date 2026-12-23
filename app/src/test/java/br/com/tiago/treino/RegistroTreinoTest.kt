@@ -72,6 +72,14 @@ class RegistroTreinoTest {
         assertEquals(listOf(Parte("", "5")), partesPreenchidas(Tecnica.DROP, digitado, outras))
     }
 
+    @Test fun trocarDeMaquinaDescartaOHistoricoReindexado() {
+        val azul = listOf(Parte("20", "8"), Parte("15", "6"))
+        val preta = listOf(Parte("40", "8"))
+        val r = Rascunho(anteriores = listOf(Parte("15", "6")), origem = azul)
+        assertEquals(listOf(Parte("15", "6")), r.historico(azul))
+        assertEquals(preta, r.historico(preta))
+    }
+
     @Test fun resumoMostraTodosOsDrops() {
         assertEquals("30 kg × 10 → 22,5 kg × 8 → 17,5 kg × 6", resumoPartes(Tecnica.DROP, "30", "10", listOf(Parte("22.5", "8"), Parte("17.5", "6"))))
         assertEquals("20 kg · 10 + 4 reps", resumoPartes(Tecnica.PAUSA, "20", "10", listOf(Parte(reps = "4"))))

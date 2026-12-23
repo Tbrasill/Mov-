@@ -103,7 +103,10 @@ internal fun escolherAnterior(sessoes: List<Sessao>, nome: String, chave: String
 }
 
 /** O que foi digitado numa série ainda não registrada. Listas nulas: o usuário não mexeu nas partes. */
-internal data class Rascunho(val kg: String = "", val reps: String = "", val partes: List<Parte>? = null, val anteriores: List<Parte>? = null)
+internal data class Rascunho(val kg: String = "", val reps: String = "", val partes: List<Parte>? = null, val anteriores: List<Parte>? = null, val origem: List<Parte>? = null) {
+    /** O histórico reindexado só vale para a origem de onde saiu; trocar de máquina volta ao dela. */
+    fun historico(atual: List<Parte>) = anteriores?.takeIf { origem == atual } ?: atual
+}
 
 /**
  * Remove uma parte junto com o histórico da mesma posição, para cada linha seguinte continuar com o seu.
