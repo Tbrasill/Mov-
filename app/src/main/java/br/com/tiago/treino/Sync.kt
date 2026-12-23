@@ -15,6 +15,10 @@ object SyncStatus {
 fun Sessao.paraMapa(): Map<String, Any?> = mapOf(
     "id" to id, "letra" to letra, "inicio" to inicio, "fim" to fim, "cargas" to cargas, "feitos" to feitos,
     "microciclo" to microciclo.toLong(), "relato" to relato, "maquinas" to maquinas, "reps" to reps,
+) + listOfNotNull(
+    // Só vão quando usados: assim uma sessão sem técnica ou marcação continua no formato anterior.
+    partes.takeIf { it.isNotEmpty() }?.let { p -> "partes" to p.mapValues { (_, l) -> l.map { mapOf("kg" to it.kg, "reps" to it.reps) } } },
+    ajustes.takeIf { it.isNotEmpty() }?.let { "ajustes" to it },
 )
 
 fun mapaParaSessao(m: Map<String, Any?>): Sessao? = try {
@@ -24,6 +28,12 @@ fun mapaParaSessao(m: Map<String, Any?>): Sessao? = try {
         fim = (m["fim"] as? Number)?.toLong(), cargas = mapa(m["cargas"]),
         feitos = (m["feitos"] as? List<*>)?.map { it.toString() }.orEmpty(),
         microciclo = (m["microciclo"] as? Number)?.toInt() ?: 1, relato = m["relato"] as? String ?: "", maquinas = mapa(m["maquinas"]), reps = mapa(m["reps"]),
+        partes = (m["partes"] as? Map<*, *>)?.entries?.associate { (k, v) ->
+            k.toString() to (v as? List<*>).orEmpty().mapNotNull { p ->
+                (p as? Map<*, *>)?.let { Parte(it["kg"]?.toString().orEmpty(), it["reps"]?.toString().orEmpty()) }
+            }
+        }.orEmpty(),
+        ajustes = mapa(m["ajustes"]),
     )
 } catch (_: Exception) {
     null

@@ -51,6 +51,10 @@ solicitacoes/{id}                 tipo (exercicio | tecnica), treinadorId, nome,
 
 Todo documento dos bancos e dos planos leva `treinadorId`/`donoId`, para ligar ao cadastro do treinador quando ele existir, sem migrar nada.
 
+### Sessão de treino
+
+`usuarios/{uid}/sessoes/{id}` e o campo `atual` aceitam dois mapas opcionais, pela chave `exercício#série`: `partes` (lista de `{kg, reps}` de drop, pausa ou bloco) e `ajustes` (`sobe`, `desce` ou `=N`). O app só envia os campos quando usados. As regras novas precisam estar ativas antes da distribuição da versão 0.5.7, ou o backup dessas sessões é recusado. A versão anterior continua compatível, mas não mostra esses campos. Se ela regravar uma sessão que os contém, eles se perdem no servidor.
+
 ## 4. Fluxo da solicitação de exercício
 
 1. O treinador não acha o exercício e abre **"Solicitar cadastro"**: nome do exercício + link do vídeo + escolha **"Disponibilizar para todos"** ou **"Só para mim"**.

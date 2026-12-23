@@ -25,11 +25,13 @@ service cloud.firestore {
     function sessaoValida(s) {
       return s is map
         && s.keys().hasOnly(['id', 'letra', 'inicio', 'fim', 'cargas', 'feitos',
-                             'microciclo', 'relato', 'maquinas', 'reps'])
+                             'microciclo', 'relato', 'maquinas', 'reps',
+                             'partes', 'ajustes'])
         && s.id is int && s.id > 0 && s.letra is string
         && s.inicio is int && (s.fim == null || s.fim is int)
         && s.cargas is map && s.feitos is list && s.microciclo is int
-        && s.relato is string && s.maquinas is map && s.reps is map;
+        && s.relato is string && s.maquinas is map && s.reps is map
+        && s.get('partes', {}) is map && s.get('ajustes', {}) is map;
     }
     function sincronizacaoValida(d) {
       return d.diff(resource.data).affectedKeys().hasOnly([
