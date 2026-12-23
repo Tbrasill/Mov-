@@ -443,15 +443,9 @@ class TreinoViewModel(
         salvar(estado.copy(atual = a.copy(ajustes = if (marca == null) a.ajustes - chave else a.ajustes + (chave to marca))))
     }
 
-    /** Última vez desta série: na máquina atual, se já treinou nela; senão em qualquer uma e, por fim, o histórico antigo. */
-    internal fun anterior(ex: Exercicio, i: Int): Anterior {
-        val k = chave(ex, i)
-        val m = norm(maquinaDe(ex))
-        val feitas = estado.sessoes.asReversed().filter { k in it.feitos || !it.cargas[k].isNullOrBlank() }
-        val s = feitas.firstOrNull { m.isNotEmpty() && norm(it.maquinas[ex.nome].orEmpty()) == m } ?: feitas.firstOrNull()
-        ?: return Anterior(kg = if (ex.carga) ultimaCarga(ex, i) else null)
-        return Anterior(s.cargas[k]?.takeIf { it.isNotBlank() } ?: if (ex.carga) ultimaCarga(ex, i) else null, s.reps[k], s.partes[k].orEmpty(), s.ajustes[k])
-    }
+    /** Última vez desta série, sem misturar máquinas. */
+    internal fun anterior(ex: Exercicio, i: Int): Anterior =
+        escolherAnterior(estado.sessoes, ex.nome, chave(ex, i), maquinaDe(ex)) { if (ex.carga) ultimaCarga(ex, i) else null }
 
     fun alternarFeito(chave: String) {
         val a = estado.atual ?: return
@@ -538,12 +532,14 @@ class TreinoViewModel(
             if (min != null) t.append(", $min min")
             t.append("\n")
             treino(s.letra)?.exercicios?.forEach { ex ->
-                val cargas = ex.series.indices.mapNotNull { i ->
-                    s.cargas[chave(ex, i)]?.takeIf { it.isNotBlank() }?.replace('.', ',')?.plus(
-                        s.partes[chave(ex, i)].orEmpty().joinToString("") { p -> " + ${p.kg.ifBlank { "mesmo peso" }.replace('.', ',')} × ${p.reps}" }
-                    )
-                }
+                val cargas = ex.series.indices.mapNotNull { i -> s.cargas[chave(ex, i)]?.takeIf { it.isNotBlank() }?.replace('.', ',') }
                 if (cargas.isNotEmpty()) t.append("• ${ex.nome}: ${cargas.joinToString(" / ")} kg\n")
+                ex.series.indices.forEach { i ->
+                    val k = chave(ex, i)
+                    s.partes[k]?.takeIf { it.isNotEmpty() }?.let { p ->
+                        t.append("  ${ex.nome}, ${i + 1}ª série: ${resumoPartes(tecnicaDaSerie(ex, i), s.cargas[k], s.reps[k], p)}\n")
+                    }
+                }
             }
             if (s.relato.isNotBlank()) t.append("Relato: ${s.relato}\n")
         }

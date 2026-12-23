@@ -88,3 +88,16 @@ internal fun resumoPartes(tecnica: Tecnica?, kg: String?, reps: String?, partes:
         .joinToString(" → ") { "${peso(it.kg.ifBlank { kg })} × ${vezes(it.reps)}" }
     else "${peso(kg)} · ${(listOf(reps) + partes.map { it.reps }).joinToString(" + ") { vezes(it) }} reps"
 }
+
+/**
+ * Registro que serve de referência para a série. Quem já treinou o exercício na máquina atual nunca
+ * recebe número de outra: sem a série nela, sobra só a carga dessa máquina.
+ */
+internal fun escolherAnterior(sessoes: List<Sessao>, nome: String, chave: String, maquina: String, cargaDaMaquina: () -> String?): Anterior {
+    val m = norm(maquina)
+    val feitas = sessoes.asReversed().filter { chave in it.feitos || !it.cargas[chave].isNullOrBlank() }
+    fun naMaquina(s: Sessao) = norm(s.maquinas[nome].orEmpty()) == m
+    val conheceMaquina = m.isNotEmpty() && sessoes.any { s -> naMaquina(s) && s.cargas.keys.any { it.substringBeforeLast('#') == nome } }
+    val s = (if (conheceMaquina) feitas.firstOrNull(::naMaquina) else feitas.firstOrNull()) ?: return Anterior(kg = cargaDaMaquina())
+    return Anterior(s.cargas[chave]?.takeIf { it.isNotBlank() } ?: cargaDaMaquina(), s.reps[chave], s.partes[chave].orEmpty(), s.ajustes[chave])
+}

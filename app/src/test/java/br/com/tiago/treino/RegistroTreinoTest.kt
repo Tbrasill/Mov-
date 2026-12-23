@@ -63,6 +63,26 @@ class RegistroTreinoTest {
         assertEquals("20 kg · 10 + 4 reps", resumoPartes(Tecnica.PAUSA, "20", "10", listOf(Parte(reps = "4"))))
     }
 
+    private fun sessao(id: Long, maquina: String, chave: String, kg: String, marca: String? = null) = Sessao(
+        id = id, letra = "A", inicio = id, cargas = mapOf(chave to kg), feitos = listOf(chave),
+        maquinas = mapOf("Supino" to maquina), ajustes = marca?.let { mapOf(chave to it) }.orEmpty(),
+    )
+
+    @Test fun pesoESetaVemDaMesmaSessaoNaMaquinaAtual() {
+        val l = listOf(sessao(1, "Azul", "Supino#0", "30", SOBE), sessao(2, "Preta", "Supino#0", "50", DESCE))
+        assertEquals(Anterior(kg = "30", marca = SOBE), escolherAnterior(l, "Supino", "Supino#0", "Azul") { "x" })
+    }
+
+    @Test fun naoUsaOutraMaquinaQuandoAAtualNaoTemASerie() {
+        val l = listOf(sessao(1, "Azul", "Supino#0", "30"), sessao(2, "Preta", "Supino#1", "50", DESCE))
+        assertEquals(Anterior(kg = "30"), escolherAnterior(l, "Supino", "Supino#1", "Azul") { "30" })
+    }
+
+    @Test fun maquinaNovaAproveitaAUltimaEmQualquerUma() {
+        val l = listOf(sessao(1, "Azul", "Supino#0", "30"))
+        assertEquals("30", escolherAnterior(l, "Supino", "Supino#0", "Nova") { null }.kg)
+    }
+
     @Test fun backupLevaPartesEAjustesSoQuandoExistem() {
         val simples = Sessao(id = 1, letra = "A", inicio = 2)
         assertFalse("partes" in simples.paraMapa())

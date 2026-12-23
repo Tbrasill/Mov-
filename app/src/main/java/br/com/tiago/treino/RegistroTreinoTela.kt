@@ -86,17 +86,21 @@ private fun soDigitos(v: String) = v.filter { it.isDigit() }.take(3)
 
 @Composable
 private fun CampoSerie(valor: String, dica: String?, rotulo: String, decimal: Boolean, modifier: Modifier, mudar: (String) -> Unit) {
-    OutlinedTextField(
-        value = if (decimal) kgBr(valor) else valor,
-        onValueChange = { mudar(if (decimal) limpaCarga(it) else soDigitos(it)) },
-        label = { Text(rotulo, fontSize = 12.sp, maxLines = 1) },
-        placeholder = { Text(dica?.let { if (decimal) kgBr(it) else it }.orEmpty(), color = Suave) },
-        singleLine = true,
-        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, textAlign = TextAlign.Center, color = Texto),
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier,
-    )
+    val unidade = if (decimal) "kg" else "reps"
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = if (decimal) kgBr(valor) else valor,
+            onValueChange = { mudar(if (decimal) limpaCarga(it) else soDigitos(it)) },
+            placeholder = { Text(dica?.let { if (decimal) kgBr(it) else it }.orEmpty(), color = Suave, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, textAlign = TextAlign.Center, color = Texto),
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.weight(1f).semantics { contentDescription = rotulo },
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(unidade, color = Suave, fontSize = 12.sp)
+    }
 }
 
 /** Drops, pausas e blocos: cresce para baixo, uma linha por parte. */
@@ -106,8 +110,8 @@ private fun CamposDePartes(tecnica: Tecnica, partes: List<Parte>, anteriores: Li
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val nome = "${tecnica.parte} ${if (tecnica == Tecnica.DROP) n + 1 else n + 2}"
             Text(nome, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(54.dp))
-            if (tecnica == Tecnica.DROP) CampoSerie(p.kg, anteriores.getOrNull(n)?.kg, "kg", true, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(kg = v) else a }) }
-            CampoSerie(p.reps, anteriores.getOrNull(n)?.reps, "reps", false, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(reps = v) else a }) }
+            if (tecnica == Tecnica.DROP) CampoSerie(p.kg, anteriores.getOrNull(n)?.kg, "Peso: $nome", true, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(kg = v) else a }) }
+            CampoSerie(p.reps, anteriores.getOrNull(n)?.reps, "Repetições: $nome", false, Modifier.weight(1f)) { v -> mudar(partes.mapIndexed { i, a -> if (i == n) a.copy(reps = v) else a }) }
             IconButton(onClick = { mudar(partes.filterIndexed { i, _ -> i != n }) }) { Icon(Icons.Default.Close, "Remover $nome", tint = Suave) }
         }
     }
@@ -153,9 +157,13 @@ private fun Capsula(numero: Int, feita: Boolean, atual: Boolean, kg: String?, re
 @Composable
 private fun BotaoMarca(texto: String, descricao: String, ativo: Boolean, tocar: () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(if (ativo) Texto else Cartao).clickable(onClick = tocar).semantics { contentDescription = descricao },
+        Modifier.size(48.dp).clickable(onClick = tocar).semantics { contentDescription = descricao },
         contentAlignment = Alignment.Center,
-    ) { Text(texto, color = if (ativo) Color.White else Texto, fontWeight = FontWeight.Bold) }
+    ) {
+        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(if (ativo) Texto else Cartao), contentAlignment = Alignment.Center) {
+            Text(texto, color = if (ativo) Color.White else Texto, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+    }
 }
 
 /** Exercício aberto: vídeo, técnica, cápsulas e o registro de uma série por vez. */
@@ -297,8 +305,8 @@ internal fun ExercicioSessao(
             if (tecnica != null) TituloTecnica(tecnica)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (temPartes) Text(if (tecnica == Tecnica.DROP) "Inicial" else "${tecnica!!.parte} 1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Suave, modifier = Modifier.width(54.dp))
-                if (ex.carga) CampoSerie(kg, base, "kg", true, Modifier.weight(1f)) { kg = it }
-                CampoSerie(reps, a.reps, "reps", false, Modifier.weight(1f)) { reps = it }
+                if (ex.carga) CampoSerie(kg, base, "Peso", true, Modifier.weight(1f)) { kg = it }
+                CampoSerie(reps, a.reps, "Repetições", false, Modifier.weight(1f)) { reps = it }
                 if (temPartes) Spacer(Modifier.width(48.dp))
             }
             if (temPartes) CamposDePartes(tecnica!!, partes, a.partes) { texto = escreverPartes(it) }
@@ -335,8 +343,8 @@ private fun DialogoSerie(vm: TreinoViewModel, ex: Exercicio, sessao: Sessao, i: 
                 Text("${ex.nome} · meta ${ex.series[i]}", color = Suave, fontSize = 13.sp)
                 if (tecnica != null) TituloTecnica(tecnica)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    if (ex.carga) CampoSerie(kg, null, "kg", true, Modifier.weight(1f)) { kg = it }
-                    CampoSerie(reps, null, "reps", false, Modifier.weight(1f)) { reps = it }
+                    if (ex.carga) CampoSerie(kg, null, "Peso", true, Modifier.weight(1f)) { kg = it }
+                    CampoSerie(reps, null, "Repetições", false, Modifier.weight(1f)) { reps = it }
                 }
                 if (temPartes) CamposDePartes(tecnica!!, lerPartes(texto), emptyList()) { texto = escreverPartes(it) }
                 if (ex.carga) {

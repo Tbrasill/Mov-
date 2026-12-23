@@ -816,7 +816,7 @@ internal fun MaquinaLinha(vm: TreinoViewModel, ex: Exercicio, editavel: Boolean)
         Text(if (maquina.isEmpty()) "Informar máquina" else maquina, color = if (maquina.isEmpty()) Suave else Texto, fontSize = 12.sp)
     }
     if (editavel && maquina.isNotEmpty() && !vm.temHistoricoNaMaquina(ex, maquina))
-        Text("Primeira vez nesta máquina: a carga sugerida vem de outra.", color = Suave, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("Primeira vez nesta máquina: a carga da última vez vem de outra.", color = Suave, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
     if (abrir) MaquinaDialog(maquina, vm.maquinasUsadas(ex.nome), { vm.setMaquina(ex.nome, it); abrir = false }) { abrir = false }
 }
 
@@ -1441,7 +1441,7 @@ private fun InfoTela(vm: TreinoViewModel, voltar: (() -> Unit)?) {
                     fun lista(l: List<Int>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " e " + l.last()
                     val duvidas = listOf(
                         "Quando aumento a carga?" to "Só nos microciclos de progressão (${lista(mcAumento)}): aumente de 5 a 10% e reduza 2 a 3 repetições. Depois de registrar a série, marque ↑ para lembrar no próximo treino.",
-                        "E se eu não aguentar a carga sugerida?" to "Mantenha a anterior. A sugestão é um guia: você escolhe o peso que consegue ou que a máquina permite.",
+                        "E se eu não aguentar aumentar?" to "Mantenha a anterior. A seta é um lembrete: você escolhe o peso que consegue ou que a máquina permite.",
                         "E quando só mantenho?" to "Mantenha a carga e busque o limite máximo da faixa de repetições ou melhore a técnica.",
                         "Como registro o cardio?" to "No fim do treino, no cartão Cardio, toque em Registrar cardio e informe os minutos. Fora do treino, toque em Registrar cardio na tela inicial (vale para hoje) ou abra o Calendário e escolha o dia. Se não fez, toque em Não fiz cardio neste dia. O cardio não muda a sequência dos treinos.",
                         "Esqueci de registrar um treino. E agora?" to "No Calendário, toque no dia, depois em Registrar treino, escolha a letra, anote as séries e finalize. Ele conta no microciclo atual e fica sem duração.",
